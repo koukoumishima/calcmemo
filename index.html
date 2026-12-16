@@ -1335,8 +1335,11 @@ function createSampleSheets(){
   const makeRows=texts=>texts.map(text=>({id:uid(),text,calcDisabled:false,autofill:null}));
   if(lang==='ja'){
     sheets=[
-      {name:'Global',mode:'low',rows:makeRows(['パスモ = 200'])},
+      {name:'Global',mode:'low',rows:makeRows(['ここに書いた定数は他のメモで使えます','パスモ = 200'])},
       {name:'家計簿',mode:'low',rows:makeRows([
+        '書くと右端に計算結果が出ます',
+        'Globalの定数は @名前 で呼び出せます',
+        '',
         '12/01 昼食 850円',
         '12/02 交通費 @パスモ * 2円',
         '12/03 本 1,980円',
@@ -1344,6 +1347,9 @@ function createSampleSheets(){
         ''
       ])},
       {name:'実験メモ',mode:'high',rows:makeRows([
+        '改行すると次の行の枠が自動で出ます',
+        '数値を打って改行で次の空欄へ進みます',
+        '',
         '1, 4.9, 2 * $2 / ($1 ** 2)',
         '2, 19.6, 2 * $2 / ($1 ** 2)',
         '3, 45.0, 2 * $2 / ($1 ** 2)'
@@ -1351,8 +1357,11 @@ function createSampleSheets(){
     ];
   }else{
     sheets=[
-      {name:'Global',mode:'low',rows:makeRows(['Fare = 3'])},
+      {name:'Global',mode:'low',rows:makeRows(['Constants written here work in every memo','Fare = 3'])},
       {name:'Budget',mode:'low',rows:makeRows([
+        'Results appear on the right as you write',
+        'Call Global constants with @name',
+        '',
         '12/01 Lunch 12',
         '12/02 Train @Fare * 2',
         '12/03 Book 19.8',
@@ -1360,6 +1369,9 @@ function createSampleSheets(){
         ''
       ])},
       {name:'Lab data',mode:'high',rows:makeRows([
+        'Press Enter and the next row frame appears',
+        'Type a value and press Enter to move on',
+        '',
         '1, 4.9, 2 * $2 / ($1 ** 2)',
         '2, 19.6, 2 * $2 / ($1 ** 2)',
         '3, 45.0, 2 * $2 / ($1 ** 2)'
