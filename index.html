@@ -6,7 +6,7 @@
 <title>CalcMemo</title>
 <link rel="icon" href="icon.jpg" />
 <link rel="apple-touch-icon" href="icon.jpg" />
-<meta name="theme-color" content="#2563eb" />
+<meta name="theme-color" content="#fafafa" />
 <link rel="manifest" href="manifest.json" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -51,10 +51,11 @@
   .sheet-menu button.danger{color:#dc2626}
   .add-btn{margin-top:10px;width:100%;text-align:left;background:transparent;border:none;border-radius:12px;padding:11px 10px;font-size:14px;color:#64748b;cursor:pointer;font-family:inherit}
   .add-btn:active{background:#f1f5f9}
-  .editor-wrap{flex:1;display:flex;min-height:0}
-  .editor-input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:16px;line-height:27px;color:var(--text);font-family:inherit;resize:none;padding:2px 8px 48px 22px;margin:0}
+  .editor-wrap{flex:1;display:flex;min-height:0;position:relative}
+  .editor-input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:16px;line-height:27px;color:var(--text);font-family:inherit;resize:none;padding:2px 104px 48px 22px;margin:0}
   .editor-input::placeholder{color:#cbd5e1}
-  .results{width:92px;flex-shrink:0;overflow:hidden;padding-right:22px}
+  .results{position:absolute;top:0;right:0;bottom:0;width:92px;overflow:hidden;padding-right:22px;pointer-events:none}
+  .result-btn{pointer-events:auto}
   .results-inner{padding-top:2px;will-change:transform}
   .result-line{display:flex;align-items:flex-start;justify-content:flex-end}
   .result-btn{border:none;background:transparent;font-size:15px;line-height:27px;padding:0 0 0 6px;cursor:pointer;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600;text-align:right;user-select:none;font-family:inherit}
@@ -83,7 +84,6 @@
   </header>
   <div class="overflow-menu" id="overflow-menu">
     <button id="btn-sample" type="button">サンプル読込</button>
-    <button id="btn-clear" type="button" class="danger">全消去</button>
   </div>
   <div class="title-area"><input class="title-input" id="title-input" type="text" placeholder="タイトル" autocomplete="off" /></div>
   <div class="meta" id="meta"></div>
@@ -414,7 +414,7 @@ let measureCtx=null;
 function visualLineCount(text){
   // 折り返しで何行分になるかを測って、右端の結果の高さを合わせる
   if(!text)return 1;
-  const width=editorInput.clientWidth-30;
+  const width=editorInput.clientWidth-126;
   if(width<=0)return 1;
   if(!measureCtx)measureCtx=document.createElement('canvas').getContext('2d');
   measureCtx.font=getComputedStyle(editorInput).font;
@@ -829,13 +829,6 @@ document.getElementById('btn-sample').addEventListener('click',()=>{
   closeOverflowMenu();
   if(rows.some(row=>row.text.trim())&&!confirm('現在のメモをサンプルで置き換えますか？'))return;
   loadSample();
-});
-document.getElementById('btn-clear').addEventListener('click',()=>{
-  closeOverflowMenu();
-  if(!confirm('このメモの内容をすべて消去しますか？'))return;
-  rows=[{id:uid(),text:'',calcDisabled:false,autofill:null}];
-  renderAll();saveState();
-  editorInput.focus();
 });
 document.getElementById('btn-copy').addEventListener('click',async()=>{
   const lines=rows.map(row=>{
