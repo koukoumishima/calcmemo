@@ -78,6 +78,7 @@
     <button class="sym-btn" type="button" data-sym=" - ">-</button>
     <button class="sym-btn" type="button" data-sym=" * ">*</button>
     <button class="sym-btn" type="button" data-sym=" / ">/</button>
+    <button class="sym-btn" type="button" data-sym="@">@</button>
     <button class="sym-btn" type="button" data-sym=": ">:</button>
     <button class="sym-btn" type="button" data-sym="(">(</button>
     <button class="sym-btn" type="button" data-sym=")">)</button>
@@ -144,7 +145,7 @@ function normalizeText(str){
     .replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0))
     .replace(/＋/g,'+').replace(/[－−]/g,'-').replace(/[×＊]/g,'*')
     .replace(/[÷／]/g,'/').replace(/＝/g,'=').replace(/（/g,'(')
-    .replace(/）/g,')').replace(/．/g,'.').replace(/：/g,':');
+    .replace(/）/g,')').replace(/．/g,'.').replace(/：/g,':').replace(/＠/g,'@');
 }
 function tokenize(expr){
   const cleaned=expr.replace(/(\d),(\d)/g,'$1$2');
@@ -205,8 +206,41 @@ function parseTokens(tokens){
   if(result===null||pos!==tokens.length||!Number.isFinite(result))return null;
   return result;
 }
-function evaluateExpr(rawExpr,vars){
+function sheetNames(){return sheets.map(sheet=>sheet.name);}
+function matchAtName(expr,atIdx,names){
+  let best=null;
+  for(const name of names){
+    if(name&&expr.startsWith(name,atIdx+1)&&(!best||name.length>best.length))best=name;
+  }
+  return best;
+}
+// @参照を数値に置換する。resolveAt が null を返したら計算不可（循環参照・合計なし）として null を返す。
+// 未定義の @〇〇 は警告を出さず、メモ文字として取り除くだけにする。
+function substituteAtRefs(expr,names,resolveAt){
+  let out='';let i=0;
+  while(i<expr.length){
+    if(expr[i]==='@'){
+      const name=matchAtName(expr,i,names);
+      if(name){
+        const value=resolveAt(name);
+        if(value===null||value===undefined)return null;
+        out+=' ('+value+') ';
+        i+=1+name.length;
+        continue;
+      }
+      const m=expr.slice(i).match(/^@[^\s+\-*/()=]+/);
+      if(m){out+=' ';i+=m[0].length;continue;}
+    }
+    out+=expr[i++];
+  }
+  return out;
+}
+function evaluateExpr(rawExpr,vars,atCtx){
   let expr=rawExpr;
+  if(atCtx){
+    expr=substituteAtRefs(expr,atCtx.names,atCtx.resolve);
+    if(expr===null)return null;
+  }
   const sortedNames=[...vars.keys()].sort((a,b)=>b.length-a.length);
   for(const name of sortedNames){
     expr=expr.split(name).join(' ('+vars.get(name)+') ');
@@ -216,84 +250,7 @@ function evaluateExpr(rawExpr,vars){
 function formatNumber(num){
   return Number(num.toPrecision(12)).toLocaleString('ja-JP',{maximumFractionDigits:6});
 }
-function evaluateAll(){
-  const vars=new Map();
-  const summaryEntries=[];
-  const pending=[]; // 合計・平均・件数を参照する行（集計後に再評価）
-  rows.forEach(row=>{
-    const btn=editorEl.querySelector('.row[data-id="'+row.id+'"] .result-btn');
-    if(!btn)return;
-    const norm=normalizeText(row.text).trim();
-    if(!norm){btn.textContent='';btn.className='result-btn';return;}
-    if(row.calcDisabled){btn.textContent='OFF';btn.className='result-btn is-disabled';return;}
-    let value=null,isVar=false;
-    const eqIdx=norm.indexOf('=');
-    if(eqIdx!==-1){
-      const left=norm.slice(0,eqIdx).trim();
-      const right=norm.slice(eqIdx+1).trim();
-      const isValidVarName=left.length>0&&!/[+\-*/()]/.test(left)&&!/^\d+(\.\d+)?$/.test(left);
-      if(isValidVarName&&right.length>0){
-        value=evaluateExpr(right,vars);
-        if(value!==null){vars.set(left,value);isVar=true;}
-      }else if(left.length>0&&right.length===0){
-        value=evaluateExpr(left,vars);
-      }
-    }else{
-      const colonIdx=norm.lastIndexOf(':');
-      let target=colonIdx!==-1?norm.slice(colonIdx+1):norm;
-      if(colonIdx===-1){
-        // 日付・連番ラベル・ラベル部分を取り除いてから評価する
-        target=target
-          .replace(/^\d{4}[\/年]\d{1,2}[\/月]\d{1,2}日?\s*/,'')
-          .replace(/^\d{1,2}[\/月]\d{1,2}日?\s*/,'')
-          .replace(/^[^\d\s=+\-*/]+\d+\s+/,'')
-          .replace(/^[^\d\s=+\-*/]+\s+(?=\d)/,'');
-      }
-      target=target.replace(/[+\-*/]\s*$/,''); // 末尾の演算子は入力途中として無視
-      value=evaluateExpr(target,vars);
-    }
-    if(value!==null){
-      btn.textContent=formatNumber(value);
-      btn.className=isVar?'result-btn is-var':'result-btn has-value';
-      // 集計対象: 日付/ラベル付きで単位で終わる行（式でもOK。例: 卵 120 * 3 円）と、
-      // 単純な「ラベル + 数値 + 単位」の行。変数定義と、単位なしの式は除外する
-      const isDated=/^(\d{4}[\/年])?\d{1,2}[\/月]\d{1,2}日?[\s:：]/.test(norm);
-      const hasLabel=/^[^\d\s=+\-*/]+[\s:：]/.test(norm);
-      const unitMatch=norm.match(/\d(?:\.\d+)?\s*([^\d\s+\-*/=()]+)\s*$/);
-      const stripped=norm.replace(/^\d{4}[\/年]\d{1,2}[\/月]\d{1,2}日?/,'').replace(/^\d{1,2}[\/月]\d{1,2}日?/,'').replace(/[+\-*/]\s*$/,'');
-      if(!isVar&&!/(合計|平均|件数)/.test(norm)&&((isDated||hasLabel)&&unitMatch||!/[+\-*/=]/.test(stripped))){
-        summaryEntries.push({value,unit:unitMatch?unitMatch[1]:''});
-      }
-    }else{btn.textContent='';btn.className='result-btn';}
-    if(/(合計|平均|件数)/.test(norm))pending.push({row,btn,norm});
-  });
-  const summary=renderSummary(summaryEntries);
-  if(summary&&pending.length>0){
-    // 予約変数として集計値を参照できるようにする（例: 1人あたり = 合計 / 3）
-    vars.set('合計',summary.total);
-    vars.set('平均',summary.avg);
-    vars.set('件数',summary.count);
-    pending.forEach(({btn,norm})=>{
-      let value=null,isVar=false;
-      const eqIdx=norm.indexOf('=');
-      if(eqIdx!==-1){
-        const left=norm.slice(0,eqIdx).trim();
-        const right=norm.slice(eqIdx+1).trim();
-        const isValidVarName=left.length>0&&!/[+\-*/()]/.test(left)&&!/^\d+(\.\d+)?$/.test(left);
-        if(isValidVarName&&right.length>0){value=evaluateExpr(right,vars);isVar=value!==null;}
-        else if(left.length>0&&right.length===0)value=evaluateExpr(left,vars);
-      }else{
-        value=evaluateExpr(norm.replace(/[+\-*/]\s*$/,''),vars);
-      }
-      if(value!==null){
-        btn.textContent=formatNumber(value);
-        btn.className=isVar?'result-btn is-var':'result-btn has-value';
-      }
-    });
-  }
-}
-function renderSummary(entries){
-  const el=document.getElementById('summary');
+function pickSummary(entries){
   // 同じ単位の行が2つ以上あるグループのうち、最も多いものを集計する
   const groups=new Map();
   entries.forEach(e=>{
@@ -304,14 +261,152 @@ function renderSummary(entries){
   groups.forEach((values,unit)=>{
     if(values.length>=2&&(!best||values.length>best.values.length))best={unit,values};
   });
-  if(!best){el.className='summary';el.innerHTML='';return null;}
+  if(!best)return null;
   const total=best.values.reduce((a,b)=>a+b,0);
-  const avg=total/best.values.length;
+  return {total,avg:total/best.values.length,count:best.values.length,unit:best.unit};
+}
+function firstUnitTotal(entries){
+  // @ページ名 用: 最初に登場した単位の合計を返す
+  if(entries.length===0)return null;
+  const unit=entries[0].unit;
+  return entries.filter(e=>e.unit===unit).reduce((a,e)=>a+e.value,0);
+}
+// シート1枚分を計算する（DOMには触れない）。
+// globalVars: Globalページの変数。visiting: 参照中のシートindex集合（循環参照対策）
+function computeSheet(sheetIdx,globalVars,visiting){
+  const sheet=sheets[sheetIdx];
+  const isGlobal=sheet.name==='Global';
+  const vars=new Map();
+  const entries=[];
+  const results=new Map();
+  const pending=[]; // 合計・平均・件数を参照する行（集計後に再評価）
+  const nextVisiting=new Set(visiting);nextVisiting.add(sheetIdx);
+  function resolveAt(name){
+    // Global変数をページ名より優先する。Globalページ内では定義済みの変数だけが見える
+    const globals=isGlobal?vars:globalVars;
+    if(globals.has(name))return globals.get(name);
+    const targetIdx=sheets.findIndex(sh=>sh.name===name);
+    if(targetIdx===-1)return null;
+    if(nextVisiting.has(targetIdx))return null; // 循環参照: この行の計算をスキップ
+    const target=computeSheet(targetIdx,isGlobal?new Map(vars):globalVars,nextVisiting);
+    return firstUnitTotal(target.entries);
+  }
+  function atCtx(){
+    const globals=isGlobal?vars:globalVars;
+    return {names:[...globals.keys(),...sheetNames()],resolve:resolveAt};
+  }
+  function evalRow(norm,evalVars){
+    let value=null,isVar=false;
+    const eqIdx=norm.indexOf('=');
+    if(eqIdx!==-1){
+      const left=norm.slice(0,eqIdx).trim();
+      const right=norm.slice(eqIdx+1).trim();
+      const isValidVarName=left.length>0&&!/[+\-*/()@]/.test(left)&&!/^\d+(\.\d+)?$/.test(left);
+      if(isValidVarName&&right.length>0){
+        value=evaluateExpr(right,evalVars,atCtx());
+        if(value!==null)isVar=true;
+      }else if(left.length>0&&right.length===0){
+        value=evaluateExpr(left,evalVars,atCtx());
+      }
+    }else{
+      const colonIdx=norm.lastIndexOf(':');
+      let target=colonIdx!==-1?norm.slice(colonIdx+1):norm;
+      if(colonIdx===-1){
+        // 日付・連番ラベル・ラベル部分を取り除いてから評価する
+        target=target
+          .replace(/^\d{4}[\/年]\d{1,2}[\/月]\d{1,2}日?\s*/,'')
+          .replace(/^\d{1,2}[\/月]\d{1,2}日?\s*/,'')
+          .replace(/^[^\d\s=+\-*/@]+\d+\s+/,'')
+          .replace(/^[^\d\s=+\-*/@]+\s+(?=[\d@])/,'');
+      }
+      target=target.replace(/[+\-*/]\s*$/,''); // 末尾の演算子は入力途中として無視
+      value=evaluateExpr(target,evalVars,atCtx());
+    }
+    return {value,isVar};
+  }
+  function normForUnit(norm){
+    // 単位判定用に @参照 を 0 に置き換える（例: 食費 @1月食費円 → 食費 0円）
+    const globals=isGlobal?vars:globalVars;
+    const names=[...globals.keys(),...sheetNames()];
+    let out='';let i=0;
+    while(i<norm.length){
+      if(norm[i]==='@'){
+        const name=matchAtName(norm,i,names);
+        if(name){out+='0';i+=1+name.length;continue;}
+      }
+      out+=norm[i++];
+    }
+    return out;
+  }
+  sheet.rows.forEach(row=>{
+    const norm=normalizeText(row.text).trim();
+    if(!norm||row.calcDisabled){results.set(row.id,{value:null,isVar:false});return;}
+    const {value,isVar}=evalRow(norm,vars);
+    if(isVar){
+      const left=norm.slice(0,norm.indexOf('=')).trim();
+      vars.set(left,value);
+    }
+    results.set(row.id,{value,isVar});
+    if(value!==null){
+      // 集計対象: 日付/ラベル付きで単位で終わる行（式でもOK。例: 卵 120 * 3 円）と、
+      // 単純な「ラベル + 数値 + 単位」の行。変数定義と、単位なしの式は除外する
+      const unitNorm=normForUnit(norm);
+      const isDated=/^(\d{4}[\/年])?\d{1,2}[\/月]\d{1,2}日?[\s:：]/.test(norm);
+      const hasLabel=/^[^\d\s=+\-*/@]+[\s:：]/.test(norm);
+      const unitMatch=unitNorm.match(/\d(?:\.\d+)?\s*([^\d\s+\-*/=()@]+)\s*$/);
+      const stripped=unitNorm.replace(/^\d{4}[\/年]\d{1,2}[\/月]\d{1,2}日?/,'').replace(/^\d{1,2}[\/月]\d{1,2}日?/,'').replace(/[+\-*/]\s*$/,'');
+      if(!isVar&&!/(合計|平均|件数)/.test(norm)&&((isDated||hasLabel)&&unitMatch||!/[+\-*/=]/.test(stripped))){
+        entries.push({value,unit:unitMatch?unitMatch[1]:''});
+      }
+    }
+    if(/(合計|平均|件数)/.test(norm))pending.push({row,norm});
+  });
+  const summary=pickSummary(entries);
+  if(summary&&pending.length>0){
+    // 予約変数として集計値を参照できるようにする（例: 1人あたり = 合計 / 3）
+    const evalVars=new Map(vars);
+    evalVars.set('合計',summary.total);
+    evalVars.set('平均',summary.avg);
+    evalVars.set('件数',summary.count);
+    pending.forEach(({row,norm})=>{
+      const {value,isVar}=evalRow(norm,evalVars);
+      if(value!==null)results.set(row.id,{value,isVar});
+    });
+  }
+  return {vars,entries,results,summary};
+}
+function extractGlobalVars(){
+  const idx=sheets.findIndex(sheet=>sheet.name==='Global');
+  if(idx===-1)return new Map();
+  // Globalシートを計算すると vars がそのままGlobal変数になる
+  return computeSheet(idx,new Map(),new Set()).vars;
+}
+function evaluateAll(){
+  sheets[activeSheet].rows=rows;
+  const globalVars=extractGlobalVars();
+  const computed=computeSheet(activeSheet,globalVars,new Set());
+  rows.forEach(row=>{
+    const btn=editorEl.querySelector('.row[data-id="'+row.id+'"] .result-btn');
+    if(!btn)return;
+    if(!row.text.trim()){btn.textContent='';btn.className='result-btn';return;}
+    if(row.calcDisabled){btn.textContent='OFF';btn.className='result-btn is-disabled';return;}
+    const result=computed.results.get(row.id);
+    if(result&&result.value!==null){
+      btn.textContent=formatNumber(result.value);
+      btn.className=result.isVar?'result-btn is-var':'result-btn has-value';
+    }else{btn.textContent='';btn.className='result-btn';}
+  });
+  renderSummary(computed.entries);
+}
+function renderSummary(entries){
+  const el=document.getElementById('summary');
+  const summary=pickSummary(entries);
+  if(!summary){el.className='summary';el.innerHTML='';return null;}
   el.className='summary show';
-  el.innerHTML='<span>合計 <b>'+formatNumber(total)+best.unit+'</b></span>'
-    +'<span>平均 <b>'+formatNumber(avg)+best.unit+'</b></span>'
-    +'<span>'+best.values.length+'件</span>';
-  return {total,avg,count:best.values.length,unit:best.unit};
+  el.innerHTML='<span>合計 <b>'+formatNumber(summary.total)+summary.unit+'</b></span>'
+    +'<span>平均 <b>'+formatNumber(summary.avg)+summary.unit+'</b></span>'
+    +'<span>'+summary.count+'件</span>';
+  return summary;
 }
 function autoResize(ta){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';}
 function saveState(){
@@ -349,7 +444,8 @@ function renderTabs(){
     deleteBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
     deleteBtn.setAttribute('aria-label','削除');
     deleteBtn.addEventListener('click',e=>{e.stopPropagation();deleteSheet(i);});
-    item.append(btn,renameBtn,deleteBtn);
+    if(sheet.name==='Global')item.append(btn);
+    else item.append(btn,renameBtn,deleteBtn);
     listEl.appendChild(item);
   });
 }
@@ -382,12 +478,14 @@ function addSheet(){
   if(first)first.focus();
 }
 function renameSheet(i){
+  if(sheets[i].name==='Global')return;
   const name=prompt('メモの名前',sheets[i].name);
   if(name===null||name.trim()==='')return;
   sheets[i].name=name.trim();
   renderTabs();saveState();
 }
 function deleteSheet(i){
+  if(sheets[i].name==='Global')return;
   if(sheets.length<=1){alert('最後の1枚は削除できません');return;}
   if(!confirm('「'+sheets[i].name+'」を削除しますか？'))return;
   sheets.splice(i,1);
@@ -406,7 +504,9 @@ function createRowElement(row){
   rowEl.className='row';rowEl.dataset.id=row.id;
   const ta=document.createElement('textarea');
   ta.className='line-input';ta.rows=1;ta.value=row.text;
-  ta.placeholder='メモや式を入力（例: 測定1: 12.4g）';
+  ta.placeholder=sheets[activeSheet]&&sheets[activeSheet].name==='Global'
+    ?'例: 時給 = 1200（他ページから @時給）'
+    :'メモや式を入力（例: 測定1: 12.4g）';
   const resBtn=document.createElement('button');
   resBtn.type='button';resBtn.className='result-btn';
   resBtn.title='タップで計算ON/OFFを切り替え';
@@ -584,6 +684,11 @@ function restoreSheet(saved){
   if(!Array.isArray(saved))return [];
   return saved.map(item=>({id:uid(),text:item.text||'',calcDisabled:Boolean(item.calcDisabled),autofill:null}));
 }
+function ensureGlobalSheet(){
+  if(!sheets.some(sheet=>sheet.name==='Global')){
+    sheets.push({name:'Global',rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}]});
+  }
+}
 function init(){
   try{
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -592,7 +697,8 @@ function init(){
       activeSheet=Math.min(Math.max(saved.activeSheet||0,0),sheets.length-1);
       rows=sheets[activeSheet].rows.length>0?sheets[activeSheet].rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}];
       sheets[activeSheet].rows=rows;
-      renderTabs();renderAll();return;
+      ensureGlobalSheet();
+      renderTabs();renderAll();saveState();return;
     }
     const v2=JSON.parse(localStorage.getItem(V2_STORAGE_KEY));
     if(v2&&Array.isArray(v2.sheets)){
@@ -600,15 +706,18 @@ function init(){
       activeSheet=Math.min(Math.max(v2.activeSheet||0,0),sheets.length-1);
       rows=sheets[activeSheet].rows.length>0?sheets[activeSheet].rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}];
       sheets[activeSheet].rows=rows;
+      ensureGlobalSheet();
       renderTabs();renderAll();saveState();return;
     }
     const old=JSON.parse(localStorage.getItem(OLD_STORAGE_KEY));
     if(Array.isArray(old)&&old.length>0){
       sheets=[{name:'メモ1',rows:restoreSheet(old)}];
       activeSheet=0;rows=sheets[0].rows;
+      ensureGlobalSheet();
       renderTabs();renderAll();saveState();return;
     }
   }catch(_){}
+  ensureGlobalSheet();
   renderTabs();
   loadSample();
 }
