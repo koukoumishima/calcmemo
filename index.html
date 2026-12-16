@@ -55,6 +55,8 @@
   .editor-wrap{flex:1;display:flex;min-height:0;position:relative}
   .editor-input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:16px;line-height:27px;color:var(--text);font-family:inherit;resize:none;padding:2px 104px 48px 22px;margin:0}
   .editor-input::placeholder{color:var(--placeholder)}
+  .editor-wrap.calc-off .editor-input{padding-right:22px}
+  .editor-wrap.calc-off .results{display:none}
   .results{position:absolute;top:0;right:0;bottom:0;width:92px;overflow:hidden;padding-right:22px;pointer-events:none}
   .result-btn{pointer-events:auto}
   .results-inner{padding-top:2px;will-change:transform}
@@ -420,7 +422,7 @@ let measureCtx=null;
 function visualLineCount(text){
   // 折り返しで何行分になるかを測って、右端の結果の高さを合わせる
   if(!text)return 1;
-  const width=editorInput.clientWidth-126;
+  const width=editorInput.clientWidth-(sheets[activeSheet].calcOff?44:126);
   if(width<=0)return 1;
   if(!measureCtx)measureCtx=document.createElement('canvas').getContext('2d');
   measureCtx.font=getComputedStyle(editorInput).font;
@@ -435,6 +437,7 @@ function visualLineCount(text){
 }
 function evaluateAll(){
   sheets[activeSheet].rows=rows;
+  document.querySelector('.editor-wrap').classList.toggle('calc-off',Boolean(sheets[activeSheet].calcOff));
   const globalVars=extractGlobalVars();
   const computed=computeSheet(activeSheet,globalVars,new Set());
   lastComputed=computed;
