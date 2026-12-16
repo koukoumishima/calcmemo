@@ -915,7 +915,7 @@ editorInput.addEventListener('keydown',e=>{
     }
     // 実験モードで測定値を単位の前に打った直後（例: 6V, 0.46|A, $1 * $2）も行末Enter扱い
     if(sheetMode(sheets[activeSheet])==='high'
-      &&/^[^\d\s+\-*/=()@$,]+,.*\$/.test(after)&&/\d\s*$/.test(before)){
+      &&/^[^\d\s+\-*/=()@$,]*,.*\$/.test(after)&&/\d\s*$/.test(before)){
       before+=after;after='';
     }
     if(after.length===0){
