@@ -176,8 +176,8 @@ function parseColumnValue(col){
 function formatPlainNumber(num){
   return String(Number(num.toPrecision(10)));
 }
-// 実験モードの改行推論: 式の列はそのまま、式の直前の列（測定値）は空欄、
-// それより左の列は前行との等差で次の設定値を推論する
+// 実験モードの改行推論: 式の列はそのまま、数値を推論するのは1列目だけ（等差）。
+// 他の列は空欄にして単位だけ残す
 function detectHighNextLine(prevLine,currentLine){
   const cols=splitColumns(currentLine);
   if(cols.length<2)return null;
@@ -191,13 +191,7 @@ function detectHighNextLine(prevLine,currentLine){
     if(i===formulaIdx||i>formulaIdx){out.push(trimmed);return;}
     const cur=parseColumnValue(trimmed);
     if(!cur){out.push(trimmed);return;}
-    if(i===formulaIdx-1){
-      // 測定値の列は空欄にして単位だけ残す
-      if(caret===null)caret=out.join(', ').length+(out.length?2:0);
-      out.push(cur.unit);
-      return;
-    }
-    const prev=prevCols&&prevCols.length===cols.length?parseColumnValue(prevCols[i]):null;
+    const prev=i===0&&prevCols&&prevCols.length===cols.length?parseColumnValue(prevCols[i]):null;
     if(prev&&prev.unit===cur.unit){
       out.push(formatPlainNumber(cur.num+(cur.num-prev.num))+cur.unit);
     }else{
@@ -927,6 +921,23 @@ editorInput.addEventListener('keydown',e=>{
     }
     let before=editorInput.value.slice(lineStart,start);
     let after=editorInput.value.slice(start,lineEnd);
+    // 実験モード: 行内に空欄の列が残っていたら、改行せず次の空欄へ移動する
+    if(sheetMode(sheets[activeSheet])==='high'&&lineText.includes('$')){
+      const cols=splitColumns(lineText);
+      let offset=0;let jumpTo=null;
+      cols.forEach((col,i)=>{
+        const colStart=offset;
+        offset+=col.length+1;
+        if(i<cols.length-1&&col.trim()===''&&lineStart+colStart>start&&jumpTo===null){
+          jumpTo=lineStart+colStart;
+        }
+      });
+      if(jumpTo!==null){
+        e.preventDefault();
+        editorInput.setSelectionRange(jumpTo,jumpTo);
+        return;
+      }
+    }
     // カーソル後ろが引き継いだ単位だけ（例: 測定2: 12.1|g）なら行末Enter扱いにする
     if(/^[^\d\s+\-*/=()]+$/.test(after)&&/\d\s*$/.test(before)){
       before+=after;after='';
