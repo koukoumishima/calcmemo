@@ -72,6 +72,9 @@
   .summary-label{color:var(--muted);font-size:12px}
   .symbol-bar{display:none;align-items:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom));background:var(--bar-bg);flex-shrink:0}
   body.kb-open .symbol-bar{display:flex}
+  .sym-btn.sym-high{display:none}
+  body.mode-high .sym-btn.sym-high{display:flex}
+  .overflow-menu button:disabled{opacity:.45}
   .sym-btn{flex:1;min-width:34px;height:42px;border:none;border-radius:10px;background:transparent;color:var(--icon);font-size:17px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none;font-family:inherit}
   .sym-btn:active{background:var(--active-bg)}
   .toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,8px);background:rgba(15,23,42,.88);color:#fff;font-size:13px;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
@@ -88,7 +91,9 @@
     </div>
   </header>
   <div class="overflow-menu" id="overflow-menu">
-    <button id="btn-calc-toggle" type="button">数値機能をオフ</button>
+    <button class="mode-btn" data-mode="off" type="button">数値オフ</button>
+    <button class="mode-btn" data-mode="low" type="button">通常モード</button>
+    <button class="mode-btn" data-mode="high" type="button">実験モード</button>
     <button id="btn-theme-toggle" type="button">ダークモード</button>
     <button id="btn-backup" type="button">バックアップを保存</button>
     <button id="btn-restore" type="button">バックアップから復元</button>
@@ -103,6 +108,7 @@
     <button class="sym-btn" type="button" data-sym=" - ">-</button>
     <button class="sym-btn" type="button" data-sym=" * ">*</button>
     <button class="sym-btn" type="button" data-sym=" / ">/</button>
+    <button class="sym-btn sym-high" type="button" data-sym="$">$</button>
     <button class="sym-btn" type="button" data-sym="@">@</button>
     <button class="sym-btn" type="button" data-sym=": ">:</button>
     <button class="sym-btn" type="button" data-sym="(">(</button>
@@ -145,6 +151,64 @@ let lastComputed=null;
 let sheets=[{name:'メモ1',rows:[]}];let activeSheet=0;
 let rows=sheets[0].rows;
 const uid=()=>Math.random().toString(36).slice(2,10);
+
+const MODE_LABELS={off:'数値オフ',low:'通常モード',high:'実験モード'};
+function sheetMode(sheet){
+  if(sheet.name==='Global')return 'low';
+  return ['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low');
+}
+// 実験モード: カンマ区切りの列に分ける（括弧の中のカンマは区切らない）
+function splitColumns(text){
+  const cols=[];let depth=0,current='';
+  for(const ch of text){
+    if(ch==='(')depth++;
+    if(ch===')')depth=Math.max(0,depth-1);
+    if(ch===','&&depth===0){cols.push(current);current='';continue;}
+    current+=ch;
+  }
+  cols.push(current);
+  return cols;
+}
+function parseColumnValue(col){
+  const m=col.trim().match(/^([+-]?\d+(?:\.\d+)?)\s*([^\d\s+\-*/=()@$,]*)$/);
+  return m?{num:Number(m[1]),unit:m[2]}:null;
+}
+function formatPlainNumber(num){
+  return String(Number(num.toPrecision(10)));
+}
+// 実験モードの改行推論: 式の列はそのまま、式の直前の列（測定値）は空欄、
+// それより左の列は前行との等差で次の設定値を推論する
+function detectHighNextLine(prevLine,currentLine){
+  const cols=splitColumns(currentLine);
+  if(cols.length<2)return null;
+  let formulaIdx=-1;
+  cols.forEach((col,i)=>{if(col.includes('$'))formulaIdx=i;});
+  if(formulaIdx<1)return null;
+  const prevCols=prevLine?splitColumns(prevLine):null;
+  const out=[];let caret=null;
+  cols.forEach((col,i)=>{
+    const trimmed=col.trim();
+    if(i===formulaIdx||i>formulaIdx){out.push(trimmed);return;}
+    const cur=parseColumnValue(trimmed);
+    if(!cur){out.push(trimmed);return;}
+    if(i===formulaIdx-1){
+      // 測定値の列は空欄にして単位だけ残す
+      if(caret===null)caret=out.join(', ').length+(out.length?2:0);
+      out.push(cur.unit);
+      return;
+    }
+    const prev=prevCols&&prevCols.length===cols.length?parseColumnValue(prevCols[i]):null;
+    if(prev&&prev.unit===cur.unit){
+      out.push(formatPlainNumber(cur.num+(cur.num-prev.num))+cur.unit);
+    }else{
+      if(caret===null)caret=out.join(', ').length+(out.length?2:0);
+      out.push(cur.unit);
+    }
+  });
+  const text=out.join(', ');
+  if(caret===null)caret=text.length;
+  return {text,caret};
+}
 
 // 改行時の連番・単位オートフィル推論
 // 戻り値: {text: 次行の初期テキスト, caret: カーソル位置} または null
@@ -192,7 +256,8 @@ function normalizeText(str){
     .replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0))
     .replace(/＋/g,'+').replace(/[－−]/g,'-').replace(/[×＊]/g,'*')
     .replace(/[÷／]/g,'/').replace(/＝/g,'=').replace(/（/g,'(')
-    .replace(/）/g,')').replace(/．/g,'.').replace(/：/g,':').replace(/＠/g,'@');
+    .replace(/）/g,')').replace(/．/g,'.').replace(/：/g,':').replace(/＠/g,'@')
+    .replace(/＄/g,'$').replace(/，/g,',');
 }
 function tokenize(expr){
   const cleaned=expr.replace(/(\d),(\d)/g,'$1$2');
@@ -311,7 +376,11 @@ function pickSummary(entries,minCount){
   });
   if(!best)return null;
   const total=best.values.reduce((a,b)=>a+b,0);
-  return {total,avg:total/best.values.length,count:best.values.length,unit:best.unit};
+  const avg=total/best.values.length;
+  const sd=best.values.length>1
+    ?Math.sqrt(best.values.reduce((a,b)=>a+(b-avg)*(b-avg),0)/(best.values.length-1))
+    :0;
+  return {total,avg,sd,count:best.values.length,unit:best.unit};
 }
 function firstUnitTotal(entries){
   // @ページ名 用: 最初に登場した単位の合計を返す
@@ -323,12 +392,14 @@ function firstUnitTotal(entries){
 // globalVars: Globalページの変数。visiting: 参照中のシートindex集合（循環参照対策）
 function computeSheet(sheetIdx,globalVars,visiting){
   const sheet=sheets[sheetIdx];
-  if(sheet.calcOff){
+  const mode=sheetMode(sheet);
+  if(mode==='off'){
     return {vars:new Map(),entries:[],results:new Map(),summary:null};
   }
   const isGlobal=sheet.name==='Global';
   const vars=new Map();
   const entries=[];
+  const fallbackEntries=[];
   const results=new Map();
   const pending=[]; // 合計・平均・件数を参照する行（集計後に再評価）
   const nextVisiting=new Set(visiting);nextVisiting.add(sheetIdx);
@@ -347,6 +418,37 @@ function computeSheet(sheetIdx,globalVars,visiting){
     return {names:[...globals.keys(),...sheetNames()],resolve:resolveAt};
   }
   function evalRow(norm,evalVars){
+    if(mode==='high'&&norm.includes('$')){
+      // 実験モード: $1, $2 は同じ行の列の値を指す
+      const cols=splitColumns(norm);
+      if(cols.length<2)return {value:null,isVar:false};
+      let formulaIdx=-1;
+      cols.forEach((col,i)=>{if(col.includes('$'))formulaIdx=i;});
+      const cache=new Map();const visitingCols=new Set();
+      function colValue(idx){
+        if(idx<0||idx>=cols.length)return null;
+        if(cache.has(idx))return cache.get(idx);
+        if(visitingCols.has(idx))return null; // 自己参照・循環は計算しない
+        visitingCols.add(idx);
+        let failed=false;
+        const text=cols[idx].trim().replace(/\$(\d+)/g,(m,n)=>{
+          const v=Number(n)-1===idx?null:colValue(Number(n)-1);
+          if(v===null){failed=true;return '0';}
+          return '('+v+')';
+        });
+        const value=failed?null:evalPlain(text,evalVars).value;
+        visitingCols.delete(idx);
+        cache.set(idx,value);
+        return value;
+      }
+      return {value:colValue(formulaIdx),isVar:false};
+    }
+    if(mode!=='high'&&/(\$\d+\s*[+\-*/]|[+\-*/]\s*\$\d+)/.test(norm)){
+      return {value:null,isVar:false}; // $列参照は実験モードだけ
+    }
+    return evalPlain(norm,evalVars);
+  }
+  function evalPlain(norm,evalVars){
     let value=null,isVar=false;
     const eqIdx=norm.indexOf('=');
     if(eqIdx!==-1){
@@ -398,7 +500,9 @@ function computeSheet(sheetIdx,globalVars,visiting){
       vars.set(left,value);
     }
     results.set(row.id,{value,isVar});
-    if(value!==null){
+    if(value!==null&&mode==='high'&&norm.includes('$')&&!/(合計|平均|件数)/.test(norm)){
+      entries.push({value,unit:'',rowIndex});
+    }else if(value!==null){
       // 集計対象: 日付/ラベル付きで単位で終わる行（式でもOK。例: 卵 120 * 3 円）と、
       // 単純な「ラベル + 数値 + 単位」の行。変数定義と、単位なしの式は除外する
       const unitNorm=normForUnit(norm);
@@ -407,12 +511,13 @@ function computeSheet(sheetIdx,globalVars,visiting){
       const unitMatch=unitNorm.match(/\d(?:\.\d+)?\s*([^\d\s+\-*/=()@]+)\s*$/);
       const stripped=unitNorm.replace(/^\d{4}[\/年]\d{1,2}[\/月]\d{1,2}日?/,'').replace(/^\d{1,2}[\/月]\d{1,2}日?/,'').replace(/[+\-*/]\s*$/,'');
       if(!isVar&&!/(合計|平均|件数)/.test(norm)&&((isDated||hasLabel)&&unitMatch||!/[+\-*/=]/.test(stripped))){
-        entries.push({value,unit:unitMatch?unitMatch[1]:'',rowIndex});
+        (mode==='high'?fallbackEntries:entries).push({value,unit:unitMatch?unitMatch[1]:'',rowIndex});
       }
     }
     if(/(合計|平均|件数)/.test(norm))pending.push({row,norm});
   });
-  const summary=pickSummary(entries);
+  const summaryEntries=mode==='high'&&entries.length===0?fallbackEntries:entries;
+  const summary=pickSummary(summaryEntries);
   if(summary&&pending.length>0){
     // 予約変数として集計値を参照できるようにする（例: 1人あたり = 合計 / 3）
     const evalVars=new Map(vars);
@@ -424,7 +529,7 @@ function computeSheet(sheetIdx,globalVars,visiting){
       if(value!==null)results.set(row.id,{value,isVar});
     });
   }
-  return {vars,entries,results,summary};
+  return {vars,entries:summaryEntries,results,summary};
 }
 function extractGlobalVars(){
   const idx=sheets.findIndex(sheet=>sheet.name==='Global');
@@ -437,7 +542,7 @@ let measureCtx=null;
 function visualLineCount(text){
   // 折り返しで何行分になるかを測って、右端の結果の高さを合わせる
   if(!text)return 1;
-  const width=editorInput.clientWidth-(sheets[activeSheet].calcOff?44:126);
+  const width=editorInput.clientWidth-(sheetMode(sheets[activeSheet])==='off'?44:126);
   if(width<=0)return 1;
   if(!measureCtx)measureCtx=document.createElement('canvas').getContext('2d');
   measureCtx.font=getComputedStyle(editorInput).font;
@@ -452,7 +557,8 @@ function visualLineCount(text){
 }
 function evaluateAll(){
   sheets[activeSheet].rows=rows;
-  document.querySelector('.editor-wrap').classList.toggle('calc-off',Boolean(sheets[activeSheet].calcOff));
+  document.querySelector('.editor-wrap').classList.toggle('calc-off',sheetMode(sheets[activeSheet])==='off');
+  document.body.classList.toggle('mode-high',sheetMode(sheets[activeSheet])==='high');
   const globalVars=extractGlobalVars();
   const computed=computeSheet(activeSheet,globalVars,new Set());
   lastComputed=computed;
@@ -478,7 +584,7 @@ function evaluateAll(){
       }
     }
     btn.addEventListener('click',()=>{
-      if(sheets[activeSheet].calcOff)return;
+      if(sheetMode(sheets[activeSheet])==='off')return;
       row.calcDisabled=!row.calcDisabled;
       evaluateAll();saveState();
     });
@@ -518,17 +624,25 @@ function renderSummaryBar(){
   }
   if(!summary){el.className='summary';el.innerHTML='';return;}
   el.className='summary show';
-  el.innerHTML=(label?'<span class="summary-label">'+label+'</span>':'')
-    +'<span>合計 <b>'+formatNumber(summary.total)+summary.unit+'</b></span>'
-    +'<span>平均 <b>'+formatNumber(summary.avg)+summary.unit+'</b></span>'
-    +'<span>'+summary.count+'件</span>';
+  const labelHtml=label?'<span class="summary-label">'+label+'</span>':'';
+  if(sheetMode(sheets[activeSheet])==='high'){
+    el.innerHTML=labelHtml
+      +'<span>平均 <b>'+formatNumber(summary.avg)+summary.unit+'</b></span>'
+      +'<span>標準偏差 <b>'+formatNumber(summary.sd)+summary.unit+'</b></span>'
+      +'<span>'+summary.count+'件</span>';
+  }else{
+    el.innerHTML=labelHtml
+      +'<span>合計 <b>'+formatNumber(summary.total)+summary.unit+'</b></span>'
+      +'<span>平均 <b>'+formatNumber(summary.avg)+summary.unit+'</b></span>'
+      +'<span>'+summary.count+'件</span>';
+  }
 }
 function saveState(){
   sheets[activeSheet].rows=rows;
   try{
     localStorage.setItem(STORAGE_KEY,JSON.stringify({
       activeSheet,
-      sheets:sheets.map(sheet=>({name:sheet.name,calcOff:Boolean(sheet.calcOff),rows:sheet.rows.map(({text,calcDisabled})=>({text,calcDisabled}))}))
+      sheets:sheets.map(sheet=>({name:sheet.name,mode:sheetMode(sheet),calcOff:sheetMode(sheet)==='off',rows:sheet.rows.map(({text,calcDisabled})=>({text,calcDisabled}))}))
     }));
   }catch(_){}
 }
@@ -654,7 +768,7 @@ function updateMeta(){
     return;
   }
   const chars=rows.reduce((sum,row)=>sum+row.text.length,0);
-  metaEl.textContent=chars+'文字';
+  metaEl.textContent=chars+'文字 · '+MODE_LABELS[sheetMode(sheet)];
 }
 function renderTabs(){
   sheets[activeSheet].rows=rows;
@@ -799,8 +913,18 @@ editorInput.addEventListener('keydown',e=>{
     if(/^[^\d\s+\-*/=()]+$/.test(after)&&/\d\s*$/.test(before)){
       before+=after;after='';
     }
+    // 実験モードで測定値を単位の前に打った直後（例: 6V, 0.46|A, $1 * $2）も行末Enter扱い
+    if(sheetMode(sheets[activeSheet])==='high'
+      &&/^[^\d\s+\-*/=()@$,]+,.*\$/.test(after)&&/\d\s*$/.test(before)){
+      before+=after;after='';
+    }
     if(after.length===0){
-      const predicted=detectNextLine(before);
+      let predicted=null;
+      if(sheetMode(sheets[activeSheet])==='high'){
+        const prevLine=index>0?editorInput.value.split('\n')[index-1]:null;
+        predicted=detectHighNextLine(prevLine,before);
+      }
+      if(!predicted)predicted=detectNextLine(before);
       if(predicted){
         e.preventDefault();
         pendingAutofill={line:index+1,frame:predicted.text,caret:predicted.caret};
@@ -855,9 +979,15 @@ document.getElementById('btn-copy').addEventListener('click',async()=>{
     lines.unshift(title,'');
   }
   if(lastSummary){
-    lines.push('合計: '+formatNumber(lastSummary.total)+lastSummary.unit
-      +' / 平均: '+formatNumber(lastSummary.avg)+lastSummary.unit
-      +' ('+lastSummary.count+'件)');
+    if(sheetMode(sheets[activeSheet])==='high'){
+      lines.push('平均: '+formatNumber(lastSummary.avg)+lastSummary.unit
+        +' / 標準偏差: '+formatNumber(lastSummary.sd)+lastSummary.unit
+        +' ('+lastSummary.count+'件)');
+    }else{
+      lines.push('合計: '+formatNumber(lastSummary.total)+lastSummary.unit
+        +' / 平均: '+formatNumber(lastSummary.avg)+lastSummary.unit
+        +' ('+lastSummary.count+'件)');
+    }
   }
   const text=lines.join('\n');
   try{
@@ -881,8 +1011,12 @@ function closeOverflowMenu(){
   document.getElementById('overflow-menu').classList.remove('show');
 }
 function updateOverflowLabels(){
-  document.getElementById('btn-calc-toggle').textContent=
-    sheets[activeSheet].calcOff?'数値機能をオン':'数値機能をオフ';
+  const mode=sheetMode(sheets[activeSheet]);
+  const isGlobal=sheets[activeSheet].name==='Global';
+  document.querySelectorAll('.mode-btn').forEach(btn=>{
+    btn.textContent=(btn.dataset.mode===mode?'✓ ':'　 ')+MODE_LABELS[btn.dataset.mode];
+    btn.disabled=isGlobal;
+  });
   document.getElementById('btn-theme-toggle').textContent=
     isDarkEffective()?'ライトモード':'ダークモード';
 }
@@ -891,11 +1025,15 @@ document.getElementById('btn-more').addEventListener('click',e=>{
   updateOverflowLabels();
   document.getElementById('overflow-menu').classList.toggle('show');
 });
-document.getElementById('btn-calc-toggle').addEventListener('click',()=>{
-  closeOverflowMenu();
-  const sheet=sheets[activeSheet];
-  sheet.calcOff=!sheet.calcOff;
-  evaluateAll();saveState();
+document.querySelectorAll('.mode-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    closeOverflowMenu();
+    const sheet=sheets[activeSheet];
+    if(sheet.name==='Global')return;
+    sheet.mode=btn.dataset.mode;
+    evaluateAll();saveState();
+    showToast(MODE_LABELS[sheet.mode]);
+  });
 });
 document.getElementById('btn-theme-toggle').addEventListener('click',()=>{
   closeOverflowMenu();
@@ -914,7 +1052,7 @@ document.getElementById('btn-backup').addEventListener('click',()=>{
   sheets[activeSheet].rows=rows;
   const data={
     app:'CalcMemo',version:1,exportedAt:new Date().toISOString(),activeSheet,
-    sheets:sheets.map(sheet=>({name:sheet.name,calcOff:Boolean(sheet.calcOff),
+    sheets:sheets.map(sheet=>({name:sheet.name,mode:sheetMode(sheet),calcOff:sheetMode(sheet)==='off',
       rows:sheet.rows.map(({text,calcDisabled})=>({text,calcDisabled}))}))
   };
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
@@ -945,7 +1083,7 @@ document.getElementById('restore-file').addEventListener('change',async e=>{
   if(!confirm('現在のメモをすべて、バックアップの内容で置き換えますか？'))return;
   sheets=data.sheets.map((sheet,i)=>({
     name:sheet.name||('メモ'+(i+1)),
-    calcOff:Boolean(sheet.calcOff),
+    mode:['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low'),
     rows:restoreSheet(sheet.rows)
   }));
   activeSheet=Math.min(Math.max(data.activeSheet||0,0),sheets.length-1);
@@ -984,7 +1122,7 @@ function init(){
   try{
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY));
     if(saved&&Array.isArray(saved.sheets)&&saved.sheets.length>0){
-      sheets=saved.sheets.map((sheet,i)=>({name:sheet.name||('メモ'+(i+1)),calcOff:Boolean(sheet.calcOff),rows:restoreSheet(sheet.rows)}));
+      sheets=saved.sheets.map((sheet,i)=>({name:sheet.name||('メモ'+(i+1)),mode:['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low'),rows:restoreSheet(sheet.rows)}));
       activeSheet=Math.min(Math.max(saved.activeSheet||0,0),sheets.length-1);
       rows=sheets[activeSheet].rows.length>0?sheets[activeSheet].rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}];
       sheets[activeSheet].rows=rows;
