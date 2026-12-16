@@ -84,7 +84,6 @@
     </div>
   </header>
   <div class="overflow-menu" id="overflow-menu">
-    <button id="btn-sample" type="button">サンプル読込</button>
     <button id="btn-calc-toggle" type="button">数値機能をオフ</button>
     <button id="btn-theme-toggle" type="button">ダークモード</button>
   </div>
@@ -822,22 +821,6 @@ document.getElementById('symbol-bar').addEventListener('pointerdown',e=>{
   pendingAutofill=null;
   replaceEditorRange(start,end,sym,start+sym.length);
 });
-function loadSample(){
-  rows=[
-
-    {id:uid(),text:'測定1: 12.4g',calcDisabled:false,autofill:null},
-    {id:uid(),text:'測定2: 12.1g',calcDisabled:false,autofill:null},
-    {id:uid(),text:'',calcDisabled:false,autofill:null},
-    {id:uid(),text:'交通費 = 840',calcDisabled:false,autofill:null},
-    {id:uid(),text:'今月 交通費 * 16',calcDisabled:false,autofill:null},
-  ];
-  renderAll();saveState();
-}
-document.getElementById('btn-sample').addEventListener('click',()=>{
-  closeOverflowMenu();
-  if(rows.some(row=>row.text.trim())&&!confirm('現在のメモをサンプルで置き換えますか？'))return;
-  loadSample();
-});
 document.getElementById('btn-copy').addEventListener('click',async()=>{
   const lines=rows.map(row=>{
     const result=lastComputed?lastComputed.results.get(row.id):null;
@@ -946,9 +929,10 @@ function init(){
       renderTabs();renderAll();saveState();return;
     }
   }catch(_){}
+  rows=[{id:uid(),text:'',calcDisabled:false,autofill:null}];
+  sheets[activeSheet].rows=rows;
   ensureGlobalSheet();
-  renderTabs();
-  loadSample();
+  renderTabs();renderAll();saveState();
 }
 init();
 if ('serviceWorker' in navigator) {
