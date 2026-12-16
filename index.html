@@ -13,27 +13,28 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="CalcMemo" />
 <style>
-  :root{--bg:#fafafa;--text:#1a1d21;--muted:#9aa0a6;--accent:#2563eb;--accent-soft:#eff6ff;--bar-bg:#f3f4f6}
+  :root{--bg:#fafafa;--text:#1a1d21;--muted:#9aa0a6;--accent:#2563eb;--accent-soft:#eff6ff;--bar-bg:#f3f4f6;--surface:#fff;--icon:#64748b;--active-bg:#eef2f7;--placeholder:#cbd5e1}
+  html[data-theme="dark"]{--bg:#121417;--text:#e8eaed;--muted:#9aa0a6;--accent:#8ab4f8;--accent-soft:#1d2a44;--bar-bg:#1c1f24;--surface:#1e2126;--icon:#a8b0ba;--active-bg:#262b33;--placeholder:#5f6368}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100dvh;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
   .app{display:flex;flex-direction:column;height:100dvh;max-width:680px;margin:0 auto;position:relative}
   .header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;flex-shrink:0}
   .header-actions{display:flex;gap:2px}
-  .header-btn{background:transparent;border:none;color:#64748b;padding:9px;cursor:pointer;border-radius:10px;display:flex;align-items:center}
-  .header-btn:active{background:#eef2f7}
+  .header-btn{background:transparent;border:none;color:var(--icon);padding:9px;cursor:pointer;border-radius:10px;display:flex;align-items:center}
+  .header-btn:active{background:var(--active-bg)}
   .header-btn svg{width:21px;height:21px}
-  .overflow-menu{position:absolute;top:52px;right:12px;background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(15,23,42,.16);padding:6px;min-width:176px;z-index:15;display:none}
+  .overflow-menu{position:absolute;top:52px;right:12px;background:var(--surface);border-radius:14px;box-shadow:0 8px 28px rgba(15,23,42,.16);padding:6px;min-width:176px;z-index:15;display:none}
   .overflow-menu.show{display:block}
   .overflow-menu button{display:block;width:100%;text-align:left;background:transparent;border:none;padding:11px 12px;font-size:14px;color:var(--text);border-radius:9px;cursor:pointer;font-family:inherit}
-  .overflow-menu button:active{background:#f1f5f9}
+  .overflow-menu button:active{background:var(--active-bg)}
   .overflow-menu button.danger{color:#dc2626}
   .title-area{padding:6px 22px 0;flex-shrink:0}
   .title-input{width:100%;border:none;outline:none;background:transparent;font-size:24px;font-weight:700;color:var(--text);font-family:inherit;padding:2px 0;margin:0}
-  .title-input::placeholder{color:#cbd5e1}
+  .title-input::placeholder{color:var(--placeholder)}
   .meta{font-size:12px;color:var(--muted);padding:3px 22px 12px;flex-shrink:0}
   .backdrop{position:fixed;inset:0;background:rgba(15,23,42,.32);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
   .backdrop.show{opacity:1;pointer-events:auto}
-  .drawer{position:fixed;top:0;left:0;bottom:0;width:min(280px,82vw);background:#fff;z-index:21;transform:translateX(-100%);transition:transform .22s ease;display:flex;flex-direction:column;padding:18px 12px;box-shadow:2px 0 16px rgba(15,23,42,.10);overflow-y:auto}
+  .drawer{position:fixed;top:0;left:0;bottom:0;width:min(280px,82vw);background:var(--surface);z-index:21;transform:translateX(-100%);transition:transform .22s ease;display:flex;flex-direction:column;padding:18px 12px;box-shadow:2px 0 16px rgba(15,23,42,.10);overflow-y:auto}
   .drawer.show{transform:translateX(0)}
   .drawer-title{font-family:ui-rounded,"Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;font-size:20px;font-weight:800;letter-spacing:.01em;color:var(--accent);padding:6px 10px 16px}
   .sheet-btn{display:block;width:100%;text-align:left;background:transparent;border:none;border-radius:12px;padding:12px 10px;cursor:pointer;color:var(--text);font-family:inherit;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -43,32 +44,32 @@
   .sheet-preview{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
   .sheet-item{display:flex;align-items:center;gap:2px}
   .sheet-item .sheet-btn{flex:1;min-width:0}
-  .sheet-item.dragging{position:relative;z-index:2;background:#fff;border-radius:12px;box-shadow:0 6px 20px rgba(15,23,42,.18)}
-  .sheet-menu{position:fixed;background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(15,23,42,.18);padding:6px;min-width:168px;z-index:25;display:none}
+  .sheet-item.dragging{position:relative;z-index:2;background:var(--surface);border-radius:12px;box-shadow:0 6px 20px rgba(15,23,42,.18)}
+  .sheet-menu{position:fixed;background:var(--surface);border-radius:14px;box-shadow:0 8px 28px rgba(15,23,42,.18);padding:6px;min-width:168px;z-index:25;display:none}
   .sheet-menu.show{display:block}
   .sheet-menu button{display:block;width:100%;text-align:left;background:transparent;border:none;padding:11px 12px;font-size:14px;color:var(--text);border-radius:9px;cursor:pointer;font-family:inherit}
-  .sheet-menu button:active{background:#f1f5f9}
+  .sheet-menu button:active{background:var(--active-bg)}
   .sheet-menu button.danger{color:#dc2626}
-  .add-btn{margin-top:10px;width:100%;text-align:left;background:transparent;border:none;border-radius:12px;padding:11px 10px;font-size:14px;color:#64748b;cursor:pointer;font-family:inherit}
-  .add-btn:active{background:#f1f5f9}
+  .add-btn{margin-top:10px;width:100%;text-align:left;background:transparent;border:none;border-radius:12px;padding:11px 10px;font-size:14px;color:var(--icon);cursor:pointer;font-family:inherit}
+  .add-btn:active{background:var(--active-bg)}
   .editor-wrap{flex:1;display:flex;min-height:0;position:relative}
   .editor-input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:16px;line-height:27px;color:var(--text);font-family:inherit;resize:none;padding:2px 104px 48px 22px;margin:0}
-  .editor-input::placeholder{color:#cbd5e1}
+  .editor-input::placeholder{color:var(--placeholder)}
   .results{position:absolute;top:0;right:0;bottom:0;width:92px;overflow:hidden;padding-right:22px;pointer-events:none}
   .result-btn{pointer-events:auto}
   .results-inner{padding-top:2px;will-change:transform}
   .result-line{display:flex;align-items:flex-start;justify-content:flex-end}
   .result-btn{border:none;background:transparent;font-size:15px;line-height:27px;padding:0 0 0 6px;cursor:pointer;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600;text-align:right;user-select:none;font-family:inherit}
   .result-btn.is-var{background:var(--accent-soft);border-radius:7px;padding:0 8px}
-  .result-btn.is-disabled{color:#cbd5e1;font-size:12px;font-weight:400;text-decoration:line-through}
+  .result-btn.is-disabled{color:var(--placeholder);font-size:12px;font-weight:400;text-decoration:line-through}
   .result-btn:empty{display:none}
-  .summary{display:none;align-items:center;gap:16px;padding:10px 22px;background:var(--bar-bg);font-size:13px;color:#475569;flex-shrink:0;font-variant-numeric:tabular-nums}
+  .summary{display:none;align-items:center;gap:16px;padding:10px 22px;background:var(--bar-bg);font-size:13px;color:var(--icon);flex-shrink:0;font-variant-numeric:tabular-nums}
   .summary.show{display:flex}
   .summary b{color:var(--accent);font-size:15px}
   .summary-label{color:var(--muted);font-size:12px}
   .symbol-bar{display:flex;align-items:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom));background:var(--bar-bg);flex-shrink:0}
-  .sym-btn{flex:1;min-width:34px;height:42px;border:none;border-radius:10px;background:transparent;color:#334155;font-size:17px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none;font-family:inherit}
-  .sym-btn:active{background:#e2e8f0}
+  .sym-btn{flex:1;min-width:34px;height:42px;border:none;border-radius:10px;background:transparent;color:var(--icon);font-size:17px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none;font-family:inherit}
+  .sym-btn:active{background:var(--active-bg)}
   .toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,8px);background:rgba(15,23,42,.88);color:#fff;font-size:13px;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
   .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -84,6 +85,8 @@
   </header>
   <div class="overflow-menu" id="overflow-menu">
     <button id="btn-sample" type="button">サンプル読込</button>
+    <button id="btn-calc-toggle" type="button">数値機能をオフ</button>
+    <button id="btn-theme-toggle" type="button">ダークモード</button>
   </div>
   <div class="title-area"><input class="title-input" id="title-input" type="text" placeholder="タイトル" autocomplete="off" /></div>
   <div class="meta" id="meta"></div>
@@ -121,6 +124,7 @@ const resultsInner=document.getElementById('results-inner');
 const titleInput=document.getElementById('title-input');
 const metaEl=document.getElementById('meta');
 let lastSummary=null;
+try{if(localStorage.getItem('calcmemo_theme')==='dark')document.documentElement.dataset.theme='dark';}catch(_){}
 let lastComputed=null;
 let sheets=[{name:'メモ1',rows:[]}];let activeSheet=0;
 let rows=sheets[0].rows;
@@ -303,6 +307,9 @@ function firstUnitTotal(entries){
 // globalVars: Globalページの変数。visiting: 参照中のシートindex集合（循環参照対策）
 function computeSheet(sheetIdx,globalVars,visiting){
   const sheet=sheets[sheetIdx];
+  if(sheet.calcOff){
+    return {vars:new Map(),entries:[],results:new Map(),summary:null};
+  }
   const isGlobal=sheet.name==='Global';
   const vars=new Map();
   const entries=[];
@@ -454,6 +461,7 @@ function evaluateAll(){
       }
     }
     btn.addEventListener('click',()=>{
+      if(sheets[activeSheet].calcOff)return;
       row.calcDisabled=!row.calcDisabled;
       evaluateAll();saveState();
     });
@@ -503,7 +511,7 @@ function saveState(){
   try{
     localStorage.setItem(STORAGE_KEY,JSON.stringify({
       activeSheet,
-      sheets:sheets.map(sheet=>({name:sheet.name,rows:sheet.rows.map(({text,calcDisabled})=>({text,calcDisabled}))}))
+      sheets:sheets.map(sheet=>({name:sheet.name,calcOff:Boolean(sheet.calcOff),rows:sheet.rows.map(({text,calcDisabled})=>({text,calcDisabled}))}))
     }));
   }catch(_){}
 }
@@ -856,9 +864,31 @@ document.getElementById('btn-copy').addEventListener('click',async()=>{
 function closeOverflowMenu(){
   document.getElementById('overflow-menu').classList.remove('show');
 }
+function updateOverflowLabels(){
+  document.getElementById('btn-calc-toggle').textContent=
+    sheets[activeSheet].calcOff?'数値機能をオン':'数値機能をオフ';
+  document.getElementById('btn-theme-toggle').textContent=
+    document.documentElement.dataset.theme==='dark'?'ライトモード':'ダークモード';
+}
 document.getElementById('btn-more').addEventListener('click',e=>{
   e.stopPropagation();
+  updateOverflowLabels();
   document.getElementById('overflow-menu').classList.toggle('show');
+});
+document.getElementById('btn-calc-toggle').addEventListener('click',()=>{
+  closeOverflowMenu();
+  const sheet=sheets[activeSheet];
+  sheet.calcOff=!sheet.calcOff;
+  evaluateAll();saveState();
+});
+document.getElementById('btn-theme-toggle').addEventListener('click',()=>{
+  closeOverflowMenu();
+  const dark=document.documentElement.dataset.theme!=='dark';
+  if(dark)document.documentElement.dataset.theme='dark';
+  else delete document.documentElement.dataset.theme;
+  try{localStorage.setItem('calcmemo_theme',dark?'dark':'light');}catch(_){}
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute('content',dark?'#121417':'#fafafa');
 });
 document.addEventListener('click',e=>{
   if(!e.target.closest('#overflow-menu'))closeOverflowMenu();
@@ -892,7 +922,7 @@ function init(){
   try{
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY));
     if(saved&&Array.isArray(saved.sheets)&&saved.sheets.length>0){
-      sheets=saved.sheets.map((sheet,i)=>({name:sheet.name||('メモ'+(i+1)),rows:restoreSheet(sheet.rows)}));
+      sheets=saved.sheets.map((sheet,i)=>({name:sheet.name||('メモ'+(i+1)),calcOff:Boolean(sheet.calcOff),rows:restoreSheet(sheet.rows)}));
       activeSheet=Math.min(Math.max(saved.activeSheet||0,0),sheets.length-1);
       rows=sheets[activeSheet].rows.length>0?sheets[activeSheet].rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}];
       sheets[activeSheet].rows=rows;
