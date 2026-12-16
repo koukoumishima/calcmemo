@@ -832,6 +832,11 @@ document.getElementById('btn-copy').addEventListener('click',async()=>{
     return result&&result.value!==null&&!row.calcDisabled
       ?row.text+'\t'+formatNumber(result.value):row.text;
   });
+  // タイトル付きでコピーする（デフォルト名とGlobalは除く）
+  const title=sheets[activeSheet].name;
+  if(title!=='Global'&&!/^メモ\d+$/.test(title)){
+    lines.unshift(title,'');
+  }
   if(lastSummary){
     lines.push('合計: '+formatNumber(lastSummary.total)+lastSummary.unit
       +' / 平均: '+formatNumber(lastSummary.avg)+lastSummary.unit
