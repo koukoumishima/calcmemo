@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="CalcMemo" />
 <style>
-  :root{--bg:#fafafa;--text:#1a1d21;--muted:#9aa0a6;--accent:#2563eb;--accent-soft:#eff6ff;--bar-bg:#f3f4f6;--surface:#fff;--icon:#64748b;--active-bg:#eef2f7;--placeholder:#cbd5e1}
-  html[data-theme="dark"]{--bg:#141416;--text:#f4f4f5;--muted:#a1a1aa;--accent:#60a5fa;--accent-soft:#1e2a3d;--bar-bg:#1c1c1f;--surface:#1e1e21;--icon:#a8a8b0;--active-bg:#2a2a2e;--placeholder:#5c5c62}
-  @media (prefers-color-scheme:dark){html:not([data-theme="light"]){--bg:#141416;--text:#f4f4f5;--muted:#a1a1aa;--accent:#60a5fa;--accent-soft:#1e2a3d;--bar-bg:#1c1c1f;--surface:#1e1e21;--icon:#a8a8b0;--active-bg:#2a2a2e;--placeholder:#5c5c62}}
+  :root{--bg:#fafafa;--text:#1a1d21;--muted:#9aa0a6;--accent:#2b6cb0;--accent-soft:#ebf2f9;--bar-bg:#f3f4f6;--surface:#fff;--icon:#64748b;--active-bg:#eef2f7;--placeholder:#cbd5e1}
+  html[data-theme="dark"]{--bg:#141416;--text:#f4f4f5;--muted:#a1a1aa;--accent:#7dd3fc;--accent-soft:#16324a;--bar-bg:#1c1c1f;--surface:#1e1e21;--icon:#a8a8b0;--active-bg:#2a2a2e;--placeholder:#5c5c62}
+  @media (prefers-color-scheme:dark){html:not([data-theme="light"]){--bg:#141416;--text:#f4f4f5;--muted:#a1a1aa;--accent:#7dd3fc;--accent-soft:#16324a;--bar-bg:#1c1c1f;--surface:#1e1e21;--icon:#a8a8b0;--active-bg:#2a2a2e;--placeholder:#5c5c62}}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100dvh;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
   .app{display:flex;flex-direction:column;height:100dvh;max-width:680px;margin:0 auto;position:relative}
@@ -40,7 +40,8 @@
   .drawer-title{font-family:ui-rounded,"Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;font-size:20px;font-weight:800;letter-spacing:.01em;color:var(--accent);padding:6px 10px 16px}
   .sheet-btn{display:block;width:100%;text-align:left;background:transparent;border:none;border-radius:12px;padding:12px 10px;cursor:pointer;color:var(--text);font-family:inherit;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .sheet-btn.active{background:var(--accent-soft)}
-  .sheet-name{font-size:14px;font-weight:600}
+  .sheet-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-name.untitled{font-weight:500;color:var(--muted)}
   .sheet-btn.active .sheet-name{color:var(--accent)}
   .sheet-preview{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
   .sheet-item{display:flex;align-items:center;gap:2px}
@@ -85,22 +86,14 @@
   .settings-panel.show{transform:translate(-50%,0)}
   .settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
   .settings-title{font-size:16px;font-weight:700}
-  .settings-close{background:transparent;border:none;color:var(--icon);font-size:20px;line-height:1;padding:6px;cursor:pointer;font-family:inherit}
+  .settings-close{background:transparent;border:none;color:var(--icon);padding:6px;cursor:pointer;display:flex;align-items:center}
+  .settings-close svg{width:20px;height:20px}
   .settings-label{font-size:12px;color:var(--muted);margin:16px 0 8px}
   .segmented{display:flex;background:var(--bar-bg);border-radius:11px;padding:3px;gap:3px}
   .segmented button{flex:1;border:none;background:transparent;color:var(--icon);font-size:13px;font-weight:600;padding:8px 4px;border-radius:8px;cursor:pointer;font-family:inherit}
   .segmented button.active{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(15,23,42,.14)}
   .settings-action{display:block;width:100%;text-align:left;background:transparent;border:none;padding:12px 2px;font-size:14px;color:var(--text);cursor:pointer;font-family:inherit}
   .settings-action:active{color:var(--accent)}
-  .welcome-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.32);opacity:0;pointer-events:none;transition:opacity .2s;z-index:28}
-  .welcome-backdrop.show{opacity:1;pointer-events:auto}
-  .welcome-panel{position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:min(440px,100vw);background:var(--surface);border-radius:20px 20px 0 0;padding:26px 24px calc(24px + env(safe-area-inset-bottom));z-index:29;transition:transform .24s ease;box-shadow:0 -8px 32px rgba(15,23,42,.18);text-align:center}
-  .welcome-panel.show{transform:translate(-50%,0)}
-  .welcome-title{font-family:ui-rounded,"Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;font-size:26px;font-weight:800;color:var(--accent);margin-bottom:8px}
-  .welcome-text{font-size:14px;color:var(--muted);margin-bottom:20px}
-  .welcome-lang{display:flex;gap:10px}
-  .welcome-lang button{flex:1;border:none;background:var(--bar-bg);color:var(--text);font-size:15px;font-weight:600;padding:14px 4px;border-radius:13px;cursor:pointer;font-family:inherit}
-  .welcome-lang button:active{background:var(--accent-soft);color:var(--accent)}
   .toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,8px);background:rgba(15,23,42,.88);color:#fff;font-size:13px;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
   .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -146,20 +139,11 @@
   <div class="drawer-spacer"></div>
   <button class="settings-btn" id="btn-settings" type="button">設定</button>
 </aside>
-<div class="welcome-backdrop" id="welcome-backdrop"></div>
-<div class="welcome-panel" id="welcome-panel">
-  <div class="welcome-title">CalcMemo</div>
-  <div class="welcome-text">言語を選んでください / Choose your language</div>
-  <div class="welcome-lang">
-    <button type="button" data-welcome-lang="ja">日本語</button>
-    <button type="button" data-welcome-lang="en">English</button>
-  </div>
-</div>
 <div class="settings-backdrop" id="settings-backdrop"></div>
 <div class="settings-panel" id="settings-panel">
   <div class="settings-head">
     <div class="settings-title" id="settings-title">設定</div>
-    <button class="settings-close" id="settings-close" type="button" aria-label="閉じる">×</button>
+    <button class="settings-close" id="settings-close" type="button" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="settings-label" id="label-appearance">外観</div>
   <div class="segmented" id="theme-segmented">
@@ -196,7 +180,7 @@ const I18N={
     newMemo:'＋ 新しいメモ',rename:'名前を変更',delete:'削除',titlePlaceholder:'タイトル',
     modes:{off:'数値オフ',low:'通常モード',high:'実験モード'},
     chars:n=>n+'文字',globalHint:'ここで定義した変数は、他のメモから @変数名 で使えます',
-    empty:'（空）',memoName:n=>'メモ'+n,renamePrompt:'メモの名前',
+    empty:'（空）',untitled:'無題のメモ',memoName:n=>'メモ'+n,renamePrompt:'メモの名前',
     lastSheet:'最後の1枚は削除できません',deleteConfirm:name=>'「'+name+'」を削除しますか？',
     editorPlaceholder:'メモや式を入力（例: 測定1: 12.4g）',globalPlaceholder:'例: 時給 = 1200',
     selected:'選択中 ',total:'合計',average:'平均',sd:'標準偏差',items:n=>n+'件',
@@ -213,7 +197,7 @@ const I18N={
     newMemo:'+ New memo',rename:'Rename',delete:'Delete',titlePlaceholder:'Title',
     modes:{off:'Calc off',low:'Standard',high:'Lab mode'},
     chars:n=>n+' chars',globalHint:'Variables defined here can be used from other memos as @name',
-    empty:'(empty)',memoName:n=>'Memo '+n,renamePrompt:'Memo name',
+    empty:'(empty)',untitled:'Untitled',memoName:n=>'Memo '+n,renamePrompt:'Memo name',
     lastSheet:'You cannot delete the last memo',deleteConfirm:name=>'Delete "'+name+'"?',
     editorPlaceholder:'Type a memo or formula (e.g. Weight 60.1kg)',globalPlaceholder:'e.g. Rate = 1200',
     selected:'Selected ',total:'Total',average:'Average',sd:'Std dev',items:n=>n+' items',
@@ -900,10 +884,18 @@ function renderTabs(){
     const btn=document.createElement('button');
     btn.type='button';
     btn.className='sheet-btn'+(i===activeSheet?' active':'');
-    const firstLine=(sheet.rows.find(r=>r.text.trim())||{}).text||t().empty;
+    const nonEmpty=sheet.rows.filter(r=>r.text.trim()).map(r=>r.text);
+    const firstLine=nonEmpty[0]||t().empty;
     btn.innerHTML='<div class="sheet-name"></div><div class="sheet-preview"></div>';
-    btn.querySelector('.sheet-name').textContent=sheet.name;
-    btn.querySelector('.sheet-preview').textContent=firstLine;
+    const nameEl=btn.querySelector('.sheet-name');
+    if(sheet.name){
+      nameEl.textContent=sheet.name;
+      btn.querySelector('.sheet-preview').textContent=firstLine;
+    }else{
+      nameEl.textContent=nonEmpty[0]||t().untitled;
+      nameEl.classList.add('untitled');
+      btn.querySelector('.sheet-preview').textContent=nonEmpty[1]||'';
+    }
     btn.addEventListener('click',()=>{
       if(suppressSheetClick)return;
       switchSheet(i);closeDrawer();
@@ -933,7 +925,7 @@ function switchSheet(i){
 }
 function addSheet(){
   sheets[activeSheet].rows=rows;
-  const newSheet={name:t().memoName(sheets.length+1),rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}]};
+  const newSheet={name:'',rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}]};
   const g=sheets.findIndex(sheet=>sheet.name==='Global');
   if(g===-1){sheets.push(newSheet);activeSheet=sheets.length-1;}
   else{sheets.splice(g+1,0,newSheet);activeSheet=g+1;}
@@ -944,14 +936,14 @@ function addSheet(){
 function renameSheet(i){
   if(sheets[i].name==='Global')return;
   const name=prompt(t().renamePrompt,sheets[i].name);
-  if(name===null||name.trim()==='')return;
+  if(name===null)return;
   sheets[i].name=name.trim();
   renderTabs();saveState();
 }
 function deleteSheet(i){
   if(sheets[i].name==='Global')return;
   if(sheets.length<=1){alert(t().lastSheet);return;}
-  if(!confirm(t().deleteConfirm(sheets[i].name)))return;
+  if(!confirm(t().deleteConfirm(sheets[i].name||t().untitled)))return;
   sheets.splice(i,1);
   if(activeSheet>=sheets.length)activeSheet=sheets.length-1;
   else if(i<activeSheet)activeSheet--;
@@ -1111,7 +1103,7 @@ document.getElementById('btn-copy').addEventListener('click',async()=>{
   });
   // タイトル付きでコピーする（デフォルト名とGlobalは除く）
   const title=sheets[activeSheet].name;
-  if(title!=='Global'&&!/^(メモ\d+|Memo \d+)$/.test(title)){
+  if(title&&title!=='Global'&&!/^(メモ\d+|Memo \d+)$/.test(title)){
     lines.unshift(title,'');
   }
   if(lastSummary){
@@ -1262,7 +1254,7 @@ document.getElementById('restore-file').addEventListener('change',async e=>{
   }
   if(!confirm(t().restoreConfirm))return;
   sheets=data.sheets.map((sheet,i)=>({
-    name:sheet.name||t().memoName(i+1),
+    name:sheet.name||'',
     mode:['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low'),
     rows:restoreSheet(sheet.rows)
   }));
@@ -1274,9 +1266,8 @@ document.getElementById('restore-file').addEventListener('change',async e=>{
   showToast(t().restored);
 });
 titleInput.addEventListener('input',()=>{
-  const name=titleInput.value.trim();
-  if(!name||sheets[activeSheet].name==='Global')return;
-  sheets[activeSheet].name=name;
+  if(sheets[activeSheet].name==='Global')return;
+  sheets[activeSheet].name=titleInput.value.trim();
   renderTabs();saveState();
 });
 titleInput.addEventListener('blur',()=>{
@@ -1302,7 +1293,7 @@ function init(){
   try{
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY));
     if(saved&&Array.isArray(saved.sheets)&&saved.sheets.length>0){
-      sheets=saved.sheets.map((sheet,i)=>({name:sheet.name||t().memoName(i+1),mode:['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low'),rows:restoreSheet(sheet.rows)}));
+      sheets=saved.sheets.map((sheet,i)=>({name:sheet.name||'',mode:['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low'),rows:restoreSheet(sheet.rows)}));
       activeSheet=Math.min(Math.max(saved.activeSheet||0,0),sheets.length-1);
       rows=sheets[activeSheet].rows.length>0?sheets[activeSheet].rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}];
       sheets[activeSheet].rows=rows;
@@ -1326,10 +1317,8 @@ function init(){
       renderTabs();renderAll();saveState();return;
     }
   }catch(_){}
-  // 初回起動: 言語選択のあと、触れるサンプルページを用意する
-  renderTabs();renderAll();
-  document.getElementById('welcome-backdrop').classList.add('show');
-  document.getElementById('welcome-panel').classList.add('show');
+  // 初回起動: 言語は自動判定のまま、触れるサンプルページを用意してすぐ開く
+  createSampleSheets();
 }
 function createSampleSheets(){
   const makeRows=texts=>texts.map(text=>({id:uid(),text,calcDisabled:false,autofill:null}));
@@ -1382,16 +1371,6 @@ function createSampleSheets(){
   rows=sheets[activeSheet].rows;
   renderTabs();renderAll();saveState();
 }
-document.querySelectorAll('[data-welcome-lang]').forEach(btn=>{
-  btn.addEventListener('click',()=>{
-    lang=btn.dataset.welcomeLang;
-    try{localStorage.setItem('calcmemo_lang',lang);}catch(_){}
-    document.getElementById('welcome-backdrop').classList.remove('show');
-    document.getElementById('welcome-panel').classList.remove('show');
-    createSampleSheets();
-    applyLanguage();
-  });
-});
 init();
 applyLanguage();
 if ('serviceWorker' in navigator) {
