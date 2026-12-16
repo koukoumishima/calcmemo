@@ -1018,7 +1018,7 @@ editorInput.addEventListener('keydown',e=>{
         const colStart=offset;
         offset+=col.length+1;
         if(i<cols.length-1&&col.trim()===''&&lineStart+colStart>start&&jumpTo===null){
-          jumpTo=lineStart+colStart;
+          jumpTo=lineStart+colStart+col.length; // カンマと半角スペースを飛ばした先へ
         }
       });
       if(jumpTo!==null){
