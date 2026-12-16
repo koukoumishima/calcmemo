@@ -92,6 +92,15 @@
   .segmented button.active{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(15,23,42,.14)}
   .settings-action{display:block;width:100%;text-align:left;background:transparent;border:none;padding:12px 2px;font-size:14px;color:var(--text);cursor:pointer;font-family:inherit}
   .settings-action:active{color:var(--accent)}
+  .welcome-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.32);opacity:0;pointer-events:none;transition:opacity .2s;z-index:28}
+  .welcome-backdrop.show{opacity:1;pointer-events:auto}
+  .welcome-panel{position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:min(440px,100vw);background:var(--surface);border-radius:20px 20px 0 0;padding:26px 24px calc(24px + env(safe-area-inset-bottom));z-index:29;transition:transform .24s ease;box-shadow:0 -8px 32px rgba(15,23,42,.18);text-align:center}
+  .welcome-panel.show{transform:translate(-50%,0)}
+  .welcome-title{font-family:ui-rounded,"Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;font-size:26px;font-weight:800;color:var(--accent);margin-bottom:8px}
+  .welcome-text{font-size:14px;color:var(--muted);margin-bottom:20px}
+  .welcome-lang{display:flex;gap:10px}
+  .welcome-lang button{flex:1;border:none;background:var(--bar-bg);color:var(--text);font-size:15px;font-weight:600;padding:14px 4px;border-radius:13px;cursor:pointer;font-family:inherit}
+  .welcome-lang button:active{background:var(--accent-soft);color:var(--accent)}
   .toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,8px);background:rgba(15,23,42,.88);color:#fff;font-size:13px;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
   .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -137,6 +146,15 @@
   <div class="drawer-spacer"></div>
   <button class="settings-btn" id="btn-settings" type="button">設定</button>
 </aside>
+<div class="welcome-backdrop" id="welcome-backdrop"></div>
+<div class="welcome-panel" id="welcome-panel">
+  <div class="welcome-title">CalcMemo</div>
+  <div class="welcome-text">言語を選んでください / Choose your language</div>
+  <div class="welcome-lang">
+    <button type="button" data-welcome-lang="ja">日本語</button>
+    <button type="button" data-welcome-lang="en">English</button>
+  </div>
+</div>
 <div class="settings-backdrop" id="settings-backdrop"></div>
 <div class="settings-panel" id="settings-panel">
   <div class="settings-head">
@@ -1308,11 +1326,60 @@ function init(){
       renderTabs();renderAll();saveState();return;
     }
   }catch(_){}
-  rows=[{id:uid(),text:'',calcDisabled:false,autofill:null}];
-  sheets[activeSheet].rows=rows;
-  ensureGlobalSheet();
+  // 初回起動: 言語選択のあと、触れるサンプルページを用意する
+  renderTabs();renderAll();
+  document.getElementById('welcome-backdrop').classList.add('show');
+  document.getElementById('welcome-panel').classList.add('show');
+}
+function createSampleSheets(){
+  const makeRows=texts=>texts.map(text=>({id:uid(),text,calcDisabled:false,autofill:null}));
+  if(lang==='ja'){
+    sheets=[
+      {name:'Global',mode:'low',rows:makeRows(['パスモ = 200'])},
+      {name:'家計簿',mode:'low',rows:makeRows([
+        '12/01 昼食 850円',
+        '12/02 交通費 @パスモ * 2円',
+        '12/03 本 1,980円',
+        '確認 = 合計',
+        ''
+      ])},
+      {name:'実験メモ',mode:'high',rows:makeRows([
+        '1, 4.9, 2 * $2 / ($1 ** 2)',
+        '2, 19.6, 2 * $2 / ($1 ** 2)',
+        '3, 45.0, 2 * $2 / ($1 ** 2)'
+      ])}
+    ];
+  }else{
+    sheets=[
+      {name:'Global',mode:'low',rows:makeRows(['Fare = 3'])},
+      {name:'Budget',mode:'low',rows:makeRows([
+        '12/01 Lunch 12',
+        '12/02 Train @Fare * 2',
+        '12/03 Book 19.8',
+        'Check = total',
+        ''
+      ])},
+      {name:'Lab data',mode:'high',rows:makeRows([
+        '1, 4.9, 2 * $2 / ($1 ** 2)',
+        '2, 19.6, 2 * $2 / ($1 ** 2)',
+        '3, 45.0, 2 * $2 / ($1 ** 2)'
+      ])}
+    ];
+  }
+  activeSheet=1;
+  rows=sheets[activeSheet].rows;
   renderTabs();renderAll();saveState();
 }
+document.querySelectorAll('[data-welcome-lang]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    lang=btn.dataset.welcomeLang;
+    try{localStorage.setItem('calcmemo_lang',lang);}catch(_){}
+    document.getElementById('welcome-backdrop').classList.remove('show');
+    document.getElementById('welcome-panel').classList.remove('show');
+    createSampleSheets();
+    applyLanguage();
+  });
+});
 init();
 applyLanguage();
 if ('serviceWorker' in navigator) {
