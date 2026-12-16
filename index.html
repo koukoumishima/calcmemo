@@ -685,8 +685,10 @@ function switchSheet(i){
 }
 function addSheet(){
   sheets[activeSheet].rows=rows;
-  sheets.push({name:'メモ'+(sheets.length+1),rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}]});
-  activeSheet=sheets.length-1;
+  const newSheet={name:'メモ'+(sheets.length+1),rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}]};
+  const g=sheets.findIndex(sheet=>sheet.name==='Global');
+  if(g===-1){sheets.push(newSheet);activeSheet=sheets.length-1;}
+  else{sheets.splice(g+1,0,newSheet);activeSheet=g+1;}
   rows=sheets[activeSheet].rows;
   renderTabs();renderAll();saveState();closeDrawer();
   editorInput.focus();

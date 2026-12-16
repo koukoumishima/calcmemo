@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calcmemo-v9';
+const CACHE_NAME = 'calcmemo-v10';
 const ASSETS = ['./', './index.html', './icon.jpg', './manifest.json'];
 
 self.addEventListener('install', (event) => {
