@@ -15,6 +15,7 @@
 <style>
   :root{--bg:#fafafa;--text:#1a1d21;--muted:#9aa0a6;--accent:#2563eb;--accent-soft:#eff6ff;--bar-bg:#f3f4f6;--surface:#fff;--icon:#64748b;--active-bg:#eef2f7;--placeholder:#cbd5e1}
   html[data-theme="dark"]{--bg:#121417;--text:#e8eaed;--muted:#9aa0a6;--accent:#8ab4f8;--accent-soft:#1d2a44;--bar-bg:#1c1f24;--surface:#1e2126;--icon:#a8b0ba;--active-bg:#262b33;--placeholder:#5f6368}
+  @media (prefers-color-scheme:dark){html:not([data-theme="light"]){--bg:#121417;--text:#e8eaed;--muted:#9aa0a6;--accent:#8ab4f8;--accent-soft:#1d2a44;--bar-bg:#1c1f24;--surface:#1e2126;--icon:#a8b0ba;--active-bg:#262b33;--placeholder:#5f6368}}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100dvh;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
   .app{display:flex;flex-direction:column;height:100dvh;max-width:680px;margin:0 auto;position:relative}
@@ -69,7 +70,8 @@
   .summary.show{display:flex}
   .summary b{color:var(--accent);font-size:15px}
   .summary-label{color:var(--muted);font-size:12px}
-  .symbol-bar{display:flex;align-items:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom));background:var(--bar-bg);flex-shrink:0}
+  .symbol-bar{display:none;align-items:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom));background:var(--bar-bg);flex-shrink:0}
+  body.kb-open .symbol-bar{display:flex}
   .sym-btn{flex:1;min-width:34px;height:42px;border:none;border-radius:10px;background:transparent;color:var(--icon);font-size:17px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none;font-family:inherit}
   .sym-btn:active{background:var(--active-bg)}
   .toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,8px);background:rgba(15,23,42,.88);color:#fff;font-size:13px;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
@@ -88,6 +90,8 @@
   <div class="overflow-menu" id="overflow-menu">
     <button id="btn-calc-toggle" type="button">数値機能をオフ</button>
     <button id="btn-theme-toggle" type="button">ダークモード</button>
+    <button id="btn-backup" type="button">バックアップを保存</button>
+    <button id="btn-restore" type="button">バックアップから復元</button>
   </div>
   <div class="title-area"><input class="title-input" id="title-input" type="text" placeholder="タイトル" autocomplete="off" /></div>
   <div class="meta" id="meta"></div>
@@ -106,6 +110,7 @@
   </div>
 </div>
 <div class="toast" id="toast">コピーしました</div>
+<input type="file" id="restore-file" accept=".json,application/json" hidden />
 <div class="backdrop" id="backdrop"></div>
 <aside class="drawer" id="drawer">
   <div class="drawer-title">CalcMemo</div>
@@ -125,7 +130,17 @@ const resultsInner=document.getElementById('results-inner');
 const titleInput=document.getElementById('title-input');
 const metaEl=document.getElementById('meta');
 let lastSummary=null;
-try{if(localStorage.getItem('calcmemo_theme')==='dark')document.documentElement.dataset.theme='dark';}catch(_){}
+try{const savedTheme=localStorage.getItem('calcmemo_theme');if(savedTheme==='dark'||savedTheme==='light')document.documentElement.dataset.theme=savedTheme;}catch(_){}
+function isDarkEffective(){
+  const t=document.documentElement.dataset.theme;
+  if(t==='dark')return true;
+  if(t==='light')return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+function syncThemeColor(){
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute('content',isDarkEffective()?'#121417':'#fafafa');
+}
 let lastComputed=null;
 let sheets=[{name:'メモ1',rows:[]}];let activeSheet=0;
 let rows=sheets[0].rows;
@@ -803,6 +818,8 @@ editorInput.addEventListener('keydown',e=>{
   }
 });
 editorInput.addEventListener('scroll',syncResultsScroll);
+editorInput.addEventListener('focus',()=>document.body.classList.add('kb-open'));
+editorInput.addEventListener('blur',()=>document.body.classList.remove('kb-open'));
 document.addEventListener('selectionchange',()=>{
   if(lastComputed)renderSummaryBar();
 });
@@ -850,10 +867,16 @@ document.getElementById('btn-copy').addEventListener('click',async()=>{
     ta.value=text;document.body.appendChild(ta);ta.select();
     document.execCommand('copy');ta.remove();
   }
-  const toast=document.getElementById('toast');
-  toast.classList.add('show');
-  setTimeout(()=>toast.classList.remove('show'),1500);
+  showToast('コピーしました');
 });
+let toastTimer=null;
+function showToast(message){
+  const toast=document.getElementById('toast');
+  toast.textContent=message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toast.classList.remove('show'),1500);
+}
 function closeOverflowMenu(){
   document.getElementById('overflow-menu').classList.remove('show');
 }
@@ -861,7 +884,7 @@ function updateOverflowLabels(){
   document.getElementById('btn-calc-toggle').textContent=
     sheets[activeSheet].calcOff?'数値機能をオン':'数値機能をオフ';
   document.getElementById('btn-theme-toggle').textContent=
-    document.documentElement.dataset.theme==='dark'?'ライトモード':'ダークモード';
+    isDarkEffective()?'ライトモード':'ダークモード';
 }
 document.getElementById('btn-more').addEventListener('click',e=>{
   e.stopPropagation();
@@ -876,15 +899,61 @@ document.getElementById('btn-calc-toggle').addEventListener('click',()=>{
 });
 document.getElementById('btn-theme-toggle').addEventListener('click',()=>{
   closeOverflowMenu();
-  const dark=document.documentElement.dataset.theme!=='dark';
-  if(dark)document.documentElement.dataset.theme='dark';
-  else delete document.documentElement.dataset.theme;
+  const dark=!isDarkEffective();
+  document.documentElement.dataset.theme=dark?'dark':'light';
   try{localStorage.setItem('calcmemo_theme',dark?'dark':'light');}catch(_){}
-  const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute('content',dark?'#121417':'#fafafa');
+  syncThemeColor();
 });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',syncThemeColor);
+syncThemeColor();
 document.addEventListener('click',e=>{
   if(!e.target.closest('#overflow-menu'))closeOverflowMenu();
+});
+document.getElementById('btn-backup').addEventListener('click',()=>{
+  closeOverflowMenu();
+  sheets[activeSheet].rows=rows;
+  const data={
+    app:'CalcMemo',version:1,exportedAt:new Date().toISOString(),activeSheet,
+    sheets:sheets.map(sheet=>({name:sheet.name,calcOff:Boolean(sheet.calcOff),
+      rows:sheet.rows.map(({text,calcDisabled})=>({text,calcDisabled}))}))
+  };
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  const d=new Date();
+  const stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  a.href=url;a.download='calcmemo-backup-'+stamp+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  showToast('バックアップを保存しました');
+});
+document.getElementById('btn-restore').addEventListener('click',()=>{
+  closeOverflowMenu();
+  document.getElementById('restore-file').click();
+});
+document.getElementById('restore-file').addEventListener('change',async e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(!file)return;
+  let data;
+  try{data=JSON.parse(await file.text());}catch(_){
+    alert('バックアップファイルを読み込めませんでした');return;
+  }
+  if(!data||!Array.isArray(data.sheets)||data.sheets.length===0){
+    alert('バックアップファイルの形式が正しくありません');return;
+  }
+  if(!confirm('現在のメモをすべて、バックアップの内容で置き換えますか？'))return;
+  sheets=data.sheets.map((sheet,i)=>({
+    name:sheet.name||('メモ'+(i+1)),
+    calcOff:Boolean(sheet.calcOff),
+    rows:restoreSheet(sheet.rows)
+  }));
+  activeSheet=Math.min(Math.max(data.activeSheet||0,0),sheets.length-1);
+  rows=sheets[activeSheet].rows.length>0?sheets[activeSheet].rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}];
+  sheets[activeSheet].rows=rows;
+  ensureGlobalSheet();
+  renderTabs();renderAll();saveState();
+  showToast('復元しました');
 });
 titleInput.addEventListener('input',()=>{
   const name=titleInput.value.trim();
