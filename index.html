@@ -272,6 +272,10 @@ function tokenize(expr){
       }
       tokens.push({type:'num',value:parseFloat(numStr)});continue;
     }
+    if(ch==='*'&&/^\*\s*\*/.test(cleaned.slice(i))){
+      tokens.push({type:'op',value:'**'});
+      i+=cleaned.slice(i).match(/^\*\s*\*/)[0].length;continue;
+    }
     if('+-*/()'.includes(ch)){tokens.push({type:'op',value:ch});i++;continue;}
     i++; // 単位やメモ文字は無視
   }
@@ -306,6 +310,20 @@ function parseTokens(tokens){
       pos++;const val=parseFactor();
       return val===null?null:(tok.value==='-'?-val:val);
     }
+    const base=parsePrimary();
+    if(base===null)return null;
+    if(pos<tokens.length&&tokens[pos].value==='**'){
+      pos++;
+      const exponent=parseFactor();
+      if(exponent===null)return null;
+      const result=Math.pow(base,exponent);
+      return Number.isFinite(result)?result:null;
+    }
+    return base;
+  }
+  function parsePrimary(){
+    if(pos>=tokens.length)return null;
+    const tok=tokens[pos];
     if(tok.type==='op'&&tok.value==='('){
       pos++;const val=parseExpr();
       if(val===null||pos>=tokens.length||tokens[pos].value!==')')return null;
@@ -472,7 +490,7 @@ function computeSheet(sheetIdx,globalVars,visiting){
           .replace(/^[^\d\s=+\-*/@]+\d+\s+/,'')
           .replace(/^[^\d\s=+\-*/@]+\s+(?=[\d@])/,'');
       }
-      target=target.replace(/[+\-*/]\s*$/,''); // 末尾の演算子は入力途中として無視
+      target=target.replace(/([+\-*/]\s*)+$/,''); // 末尾の演算子は入力途中として無視
       value=evaluateExpr(target,evalVars,atCtx());
     }
     return {value,isVar};
