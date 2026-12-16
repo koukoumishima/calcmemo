@@ -14,8 +14,8 @@
 <meta name="apple-mobile-web-app-title" content="CalcMemo" />
 <style>
   :root{--bg:#fafafa;--text:#1a1d21;--muted:#9aa0a6;--accent:#2563eb;--accent-soft:#eff6ff;--bar-bg:#f3f4f6;--surface:#fff;--icon:#64748b;--active-bg:#eef2f7;--placeholder:#cbd5e1}
-  html[data-theme="dark"]{--bg:#121417;--text:#e8eaed;--muted:#9aa0a6;--accent:#8ab4f8;--accent-soft:#1d2a44;--bar-bg:#1c1f24;--surface:#1e2126;--icon:#a8b0ba;--active-bg:#262b33;--placeholder:#5f6368}
-  @media (prefers-color-scheme:dark){html:not([data-theme="light"]){--bg:#121417;--text:#e8eaed;--muted:#9aa0a6;--accent:#8ab4f8;--accent-soft:#1d2a44;--bar-bg:#1c1f24;--surface:#1e2126;--icon:#a8b0ba;--active-bg:#262b33;--placeholder:#5f6368}}
+  html[data-theme="dark"]{--bg:#141416;--text:#f4f4f5;--muted:#a1a1aa;--accent:#60a5fa;--accent-soft:#1e2a3d;--bar-bg:#1c1c1f;--surface:#1e1e21;--icon:#a8a8b0;--active-bg:#2a2a2e;--placeholder:#5c5c62}
+  @media (prefers-color-scheme:dark){html:not([data-theme="light"]){--bg:#141416;--text:#f4f4f5;--muted:#a1a1aa;--accent:#60a5fa;--accent-soft:#1e2a3d;--bar-bg:#1c1c1f;--surface:#1e1e21;--icon:#a8a8b0;--active-bg:#2a2a2e;--placeholder:#5c5c62}}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100dvh;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
   .app{display:flex;flex-direction:column;height:100dvh;max-width:680px;margin:0 auto;position:relative}
@@ -77,6 +77,21 @@
   .overflow-menu button:disabled{opacity:.45}
   .sym-btn{flex:1;min-width:34px;height:42px;border:none;border-radius:10px;background:transparent;color:var(--icon);font-size:17px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none;font-family:inherit}
   .sym-btn:active{background:var(--active-bg)}
+  .drawer-spacer{flex:1}
+  .settings-btn{margin-top:10px;width:100%;text-align:left;background:transparent;border:none;border-top:1px solid var(--bar-bg);padding:14px 10px 4px;font-size:14px;color:var(--icon);cursor:pointer;font-family:inherit}
+  .settings-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.32);opacity:0;pointer-events:none;transition:opacity .2s;z-index:26}
+  .settings-backdrop.show{opacity:1;pointer-events:auto}
+  .settings-panel{position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:min(440px,100vw);background:var(--surface);border-radius:20px 20px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom));z-index:27;transition:transform .24s ease;box-shadow:0 -8px 32px rgba(15,23,42,.18)}
+  .settings-panel.show{transform:translate(-50%,0)}
+  .settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .settings-title{font-size:16px;font-weight:700}
+  .settings-close{background:transparent;border:none;color:var(--icon);font-size:20px;line-height:1;padding:6px;cursor:pointer;font-family:inherit}
+  .settings-label{font-size:12px;color:var(--muted);margin:16px 0 8px}
+  .segmented{display:flex;background:var(--bar-bg);border-radius:11px;padding:3px;gap:3px}
+  .segmented button{flex:1;border:none;background:transparent;color:var(--icon);font-size:13px;font-weight:600;padding:8px 4px;border-radius:8px;cursor:pointer;font-family:inherit}
+  .segmented button.active{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(15,23,42,.14)}
+  .settings-action{display:block;width:100%;text-align:left;background:transparent;border:none;padding:12px 2px;font-size:14px;color:var(--text);cursor:pointer;font-family:inherit}
+  .settings-action:active{color:var(--accent)}
   .toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,8px);background:rgba(15,23,42,.88);color:#fff;font-size:13px;padding:9px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;white-space:nowrap}
   .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -94,9 +109,6 @@
     <button class="mode-btn" data-mode="off" type="button">数値オフ</button>
     <button class="mode-btn" data-mode="low" type="button">通常モード</button>
     <button class="mode-btn" data-mode="high" type="button">実験モード</button>
-    <button id="btn-theme-toggle" type="button">ダークモード</button>
-    <button id="btn-backup" type="button">バックアップを保存</button>
-    <button id="btn-restore" type="button">バックアップから復元</button>
   </div>
   <div class="title-area"><input class="title-input" id="title-input" type="text" placeholder="タイトル" autocomplete="off" /></div>
   <div class="meta" id="meta"></div>
@@ -122,7 +134,30 @@
   <div class="drawer-title">CalcMemo</div>
   <div id="sheet-list"></div>
   <button class="add-btn" id="btn-add-sheet" type="button">＋ 新しいメモ</button>
+  <div class="drawer-spacer"></div>
+  <button class="settings-btn" id="btn-settings" type="button">設定</button>
 </aside>
+<div class="settings-backdrop" id="settings-backdrop"></div>
+<div class="settings-panel" id="settings-panel">
+  <div class="settings-head">
+    <div class="settings-title" id="settings-title">設定</div>
+    <button class="settings-close" id="settings-close" type="button" aria-label="閉じる">×</button>
+  </div>
+  <div class="settings-label" id="label-appearance">外観</div>
+  <div class="segmented" id="theme-segmented">
+    <button type="button" data-theme-choice="system">システム</button>
+    <button type="button" data-theme-choice="light">ライト</button>
+    <button type="button" data-theme-choice="dark">ダーク</button>
+  </div>
+  <div class="settings-label" id="label-language">言語</div>
+  <div class="segmented" id="lang-segmented">
+    <button type="button" data-lang-choice="ja">日本語</button>
+    <button type="button" data-lang-choice="en">English</button>
+  </div>
+  <div class="settings-label" id="label-data">データ管理</div>
+  <button class="settings-action" id="btn-backup" type="button">バックアップを保存</button>
+  <button class="settings-action" id="btn-restore" type="button">バックアップから復元</button>
+</div>
 <div class="sheet-menu" id="sheet-menu">
   <button id="sheet-menu-rename" type="button">名前を変更</button>
   <button id="sheet-menu-delete" type="button" class="danger">削除</button>
@@ -136,7 +171,58 @@ const resultsInner=document.getElementById('results-inner');
 const titleInput=document.getElementById('title-input');
 const metaEl=document.getElementById('meta');
 let lastSummary=null;
-try{const savedTheme=localStorage.getItem('calcmemo_theme');if(savedTheme==='dark'||savedTheme==='light')document.documentElement.dataset.theme=savedTheme;}catch(_){}
+const I18N={
+  ja:{
+    settings:'設定',appearance:'外観',themeSystem:'システム',themeLight:'ライト',themeDark:'ダーク',
+    language:'言語',data:'データ管理',backupSave:'バックアップを保存',backupRestore:'バックアップから復元',
+    newMemo:'＋ 新しいメモ',rename:'名前を変更',delete:'削除',titlePlaceholder:'タイトル',
+    modes:{off:'数値オフ',low:'通常モード',high:'実験モード'},
+    chars:n=>n+'文字',globalHint:'ここで定義した変数は、他のメモから @変数名 で使えます',
+    empty:'（空）',memoName:n=>'メモ'+n,renamePrompt:'メモの名前',
+    lastSheet:'最後の1枚は削除できません',deleteConfirm:name=>'「'+name+'」を削除しますか？',
+    editorPlaceholder:'メモや式を入力（例: 測定1: 12.4g）',globalPlaceholder:'例: 時給 = 1200',
+    selected:'選択中 ',total:'合計',average:'平均',sd:'標準偏差',items:n=>n+'件',
+    copied:'コピーしました',backupSaved:'バックアップを保存しました',restored:'復元しました',
+    restoreUnreadable:'バックアップファイルを読み込めませんでした',
+    restoreInvalid:'バックアップファイルの形式が正しくありません',
+    restoreConfirm:'現在のメモをすべて、バックアップの内容で置き換えますか？',
+    resultToggle:'タップで計算ON/OFFを切り替え',
+    menuLabel:'メモ一覧を開く',copyLabel:'コピー',moreLabel:'その他',closeLabel:'閉じる'
+  },
+  en:{
+    settings:'Settings',appearance:'Appearance',themeSystem:'System',themeLight:'Light',themeDark:'Dark',
+    language:'Language',data:'Data',backupSave:'Save backup',backupRestore:'Restore from backup',
+    newMemo:'+ New memo',rename:'Rename',delete:'Delete',titlePlaceholder:'Title',
+    modes:{off:'Calc off',low:'Standard',high:'Lab mode'},
+    chars:n=>n+' chars',globalHint:'Variables defined here can be used from other memos as @name',
+    empty:'(empty)',memoName:n=>'Memo '+n,renamePrompt:'Memo name',
+    lastSheet:'You cannot delete the last memo',deleteConfirm:name=>'Delete "'+name+'"?',
+    editorPlaceholder:'Type a memo or formula (e.g. Weight 60.1kg)',globalPlaceholder:'e.g. Rate = 1200',
+    selected:'Selected ',total:'Total',average:'Average',sd:'Std dev',items:n=>n+' items',
+    copied:'Copied',backupSaved:'Backup saved',restored:'Restored',
+    restoreUnreadable:'Could not read the backup file',
+    restoreInvalid:'This backup file is not in the right format',
+    restoreConfirm:'Replace all current memos with the backup?',
+    resultToggle:'Tap to toggle calculation on/off',
+    menuLabel:'Open memo list',copyLabel:'Copy',moreLabel:'More',closeLabel:'Close'
+  }
+};
+let lang='ja';
+try{
+  const savedLang=localStorage.getItem('calcmemo_lang');
+  lang=(savedLang==='ja'||savedLang==='en')?savedLang:((navigator.language||'').startsWith('ja')?'ja':'en');
+}catch(_){}
+const t=()=>I18N[lang];
+let themeChoice='system';
+try{
+  const savedTheme=localStorage.getItem('calcmemo_theme');
+  if(['system','light','dark'].includes(savedTheme))themeChoice=savedTheme;
+}catch(_){}
+function applyThemeChoice(){
+  if(themeChoice==='system')delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme=themeChoice;
+  syncThemeColor();
+}
 function isDarkEffective(){
   const t=document.documentElement.dataset.theme;
   if(t==='dark')return true;
@@ -145,14 +231,14 @@ function isDarkEffective(){
 }
 function syncThemeColor(){
   const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute('content',isDarkEffective()?'#121417':'#fafafa');
+  if(meta)meta.setAttribute('content',isDarkEffective()?'#141416':'#fafafa');
 }
 let lastComputed=null;
 let sheets=[{name:'メモ1',rows:[]}];let activeSheet=0;
 let rows=sheets[0].rows;
 const uid=()=>Math.random().toString(36).slice(2,10);
 
-const MODE_LABELS={off:'数値オフ',low:'通常モード',high:'実験モード'};
+const modeLabel=mode=>t().modes[mode];
 function sheetMode(sheet){
   if(sheet.name==='Global')return 'low';
   return ['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low');
@@ -512,7 +598,7 @@ function computeSheet(sheetIdx,globalVars,visiting){
       vars.set(left,value);
     }
     results.set(row.id,{value,isVar});
-    if(value!==null&&mode==='high'&&norm.includes('$')&&!/(合計|平均|件数)/.test(norm)){
+    if(value!==null&&mode==='high'&&norm.includes('$')&&!/(合計|平均|件数)|\b(total|average|count)\b/i.test(norm)){
       entries.push({value,unit:'',rowIndex});
     }else if(value!==null){
       // 集計対象: 日付/ラベル付きで単位で終わる行（式でもOK。例: 卵 120 * 3 円）と、
@@ -522,11 +608,11 @@ function computeSheet(sheetIdx,globalVars,visiting){
       const hasLabel=/^[^\d\s=+\-*/@]+[\s:：]/.test(norm)||/^[^=+\-*/@]+[:：]\s*\d/.test(norm);
       const unitMatch=unitNorm.match(/\d(?:\.\d+)?\s*([^\d\s+\-*/=()@]+)\s*$/);
       const stripped=unitNorm.replace(/^\d{4}[\/年]\d{1,2}[\/月]\d{1,2}日?/,'').replace(/^\d{1,2}[\/月]\d{1,2}日?/,'').replace(/[+\-*/]\s*$/,'');
-      if(!isVar&&!/(合計|平均|件数)/.test(norm)&&((isDated||hasLabel)&&unitMatch||!/[+\-*/=]/.test(stripped))){
+      if(!isVar&&!/(合計|平均|件数)|\b(total|average|count)\b/i.test(norm)&&((isDated||hasLabel)&&unitMatch||!/[+\-*/=]/.test(stripped))){
         (mode==='high'?fallbackEntries:entries).push({value,unit:unitMatch?unitMatch[1]:'',rowIndex});
       }
     }
-    if(/(合計|平均|件数)/.test(norm))pending.push({row,norm});
+    if(/(合計|平均|件数)|\b(total|average|count)\b/i.test(norm))pending.push({row,norm});
   });
   const summaryEntries=mode==='high'&&entries.length===0?fallbackEntries:entries;
   const summary=pickSummary(summaryEntries);
@@ -536,6 +622,9 @@ function computeSheet(sheetIdx,globalVars,visiting){
     evalVars.set('合計',summary.total);
     evalVars.set('平均',summary.avg);
     evalVars.set('件数',summary.count);
+    evalVars.set('total',summary.total);
+    evalVars.set('average',summary.avg);
+    evalVars.set('count',summary.count);
     pending.forEach(({row,norm})=>{
       const {value,isVar}=evalRow(norm,evalVars);
       if(value!==null)results.set(row.id,{value,isVar});
@@ -581,7 +670,7 @@ function evaluateAll(){
     lineEl.style.height=(visualLineCount(row.text)*LINE_HEIGHT)+'px';
     const btn=document.createElement('button');
     btn.type='button';
-    btn.title='タップで計算ON/OFFを切り替え';
+    btn.title=t().resultToggle;
     if(!row.text.trim()){
       btn.className='result-btn';btn.textContent='';
     }else if(row.calcDisabled){
@@ -629,7 +718,7 @@ function renderSummaryBar(){
     // 範囲選択中は、選択した行だけの合計・平均を表示する
     const entries=lastComputed.entries.filter(e=>e.rowIndex>=sel.startLine&&e.rowIndex<=sel.endLine);
     summary=pickSummary(entries,1);
-    label='選択中 ';
+    label=t().selected;
   }else{
     summary=pickSummary(lastComputed.entries);
     lastSummary=summary;
@@ -639,14 +728,14 @@ function renderSummaryBar(){
   const labelHtml=label?'<span class="summary-label">'+label+'</span>':'';
   if(sheetMode(sheets[activeSheet])==='high'){
     el.innerHTML=labelHtml
-      +'<span>平均 <b>'+formatNumber(summary.avg)+summary.unit+'</b></span>'
-      +'<span>標準偏差 <b>'+formatNumber(summary.sd)+summary.unit+'</b></span>'
-      +'<span>'+summary.count+'件</span>';
+      +'<span>'+t().average+' <b>'+formatNumber(summary.avg)+summary.unit+'</b></span>'
+      +'<span>'+t().sd+' <b>'+formatNumber(summary.sd)+summary.unit+'</b></span>'
+      +'<span>'+t().items(summary.count)+'</span>';
   }else{
     el.innerHTML=labelHtml
-      +'<span>合計 <b>'+formatNumber(summary.total)+summary.unit+'</b></span>'
-      +'<span>平均 <b>'+formatNumber(summary.avg)+summary.unit+'</b></span>'
-      +'<span>'+summary.count+'件</span>';
+      +'<span>'+t().total+' <b>'+formatNumber(summary.total)+summary.unit+'</b></span>'
+      +'<span>'+t().average+' <b>'+formatNumber(summary.avg)+summary.unit+'</b></span>'
+      +'<span>'+t().items(summary.count)+'</span>';
   }
 }
 function saveState(){
@@ -776,11 +865,11 @@ function syncTitle(){
 function updateMeta(){
   const sheet=sheets[activeSheet];
   if(sheet.name==='Global'){
-    metaEl.textContent='ここで定義した変数は、他のメモから @変数名 で使えます';
+    metaEl.textContent=t().globalHint;
     return;
   }
   const chars=rows.reduce((sum,row)=>sum+row.text.length,0);
-  metaEl.textContent=chars+'文字 · '+MODE_LABELS[sheetMode(sheet)];
+  metaEl.textContent=t().chars(chars)+' · '+modeLabel(sheetMode(sheet));
 }
 function renderTabs(){
   sheets[activeSheet].rows=rows;
@@ -793,7 +882,7 @@ function renderTabs(){
     const btn=document.createElement('button');
     btn.type='button';
     btn.className='sheet-btn'+(i===activeSheet?' active':'');
-    const firstLine=(sheet.rows.find(r=>r.text.trim())||{}).text||'（空）';
+    const firstLine=(sheet.rows.find(r=>r.text.trim())||{}).text||t().empty;
     btn.innerHTML='<div class="sheet-name"></div><div class="sheet-preview"></div>';
     btn.querySelector('.sheet-name').textContent=sheet.name;
     btn.querySelector('.sheet-preview').textContent=firstLine;
@@ -826,7 +915,7 @@ function switchSheet(i){
 }
 function addSheet(){
   sheets[activeSheet].rows=rows;
-  const newSheet={name:'メモ'+(sheets.length+1),rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}]};
+  const newSheet={name:t().memoName(sheets.length+1),rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}]};
   const g=sheets.findIndex(sheet=>sheet.name==='Global');
   if(g===-1){sheets.push(newSheet);activeSheet=sheets.length-1;}
   else{sheets.splice(g+1,0,newSheet);activeSheet=g+1;}
@@ -836,15 +925,15 @@ function addSheet(){
 }
 function renameSheet(i){
   if(sheets[i].name==='Global')return;
-  const name=prompt('メモの名前',sheets[i].name);
+  const name=prompt(t().renamePrompt,sheets[i].name);
   if(name===null||name.trim()==='')return;
   sheets[i].name=name.trim();
   renderTabs();saveState();
 }
 function deleteSheet(i){
   if(sheets[i].name==='Global')return;
-  if(sheets.length<=1){alert('最後の1枚は削除できません');return;}
-  if(!confirm('「'+sheets[i].name+'」を削除しますか？'))return;
+  if(sheets.length<=1){alert(t().lastSheet);return;}
+  if(!confirm(t().deleteConfirm(sheets[i].name)))return;
   sheets.splice(i,1);
   if(activeSheet>=sheets.length)activeSheet=sheets.length-1;
   else if(i<activeSheet)activeSheet--;
@@ -980,8 +1069,8 @@ window.addEventListener('resize',()=>{if(lastComputed)evaluateAll();});
 function renderAll(){
   editorInput.value=rows.map(row=>row.text).join('\n');
   editorInput.placeholder=sheets[activeSheet]&&sheets[activeSheet].name==='Global'
-    ?'例: 時給 = 1200'
-    :'メモや式を入力（例: 測定1: 12.4g）';
+    ?t().globalPlaceholder
+    :t().editorPlaceholder;
   pendingAutofill=null;
   editorInput.scrollTop=0;
   evaluateAll();
@@ -1004,18 +1093,18 @@ document.getElementById('btn-copy').addEventListener('click',async()=>{
   });
   // タイトル付きでコピーする（デフォルト名とGlobalは除く）
   const title=sheets[activeSheet].name;
-  if(title!=='Global'&&!/^メモ\d+$/.test(title)){
+  if(title!=='Global'&&!/^(メモ\d+|Memo \d+)$/.test(title)){
     lines.unshift(title,'');
   }
   if(lastSummary){
     if(sheetMode(sheets[activeSheet])==='high'){
-      lines.push('平均: '+formatNumber(lastSummary.avg)+lastSummary.unit
-        +' / 標準偏差: '+formatNumber(lastSummary.sd)+lastSummary.unit
-        +' ('+lastSummary.count+'件)');
+      lines.push(t().average+': '+formatNumber(lastSummary.avg)+lastSummary.unit
+        +' / '+t().sd+': '+formatNumber(lastSummary.sd)+lastSummary.unit
+        +' ('+t().items(lastSummary.count)+')');
     }else{
-      lines.push('合計: '+formatNumber(lastSummary.total)+lastSummary.unit
-        +' / 平均: '+formatNumber(lastSummary.avg)+lastSummary.unit
-        +' ('+lastSummary.count+'件)');
+      lines.push(t().total+': '+formatNumber(lastSummary.total)+lastSummary.unit
+        +' / '+t().average+': '+formatNumber(lastSummary.avg)+lastSummary.unit
+        +' ('+t().items(lastSummary.count)+')');
     }
   }
   const text=lines.join('\n');
@@ -1026,7 +1115,7 @@ document.getElementById('btn-copy').addEventListener('click',async()=>{
     ta.value=text;document.body.appendChild(ta);ta.select();
     document.execCommand('copy');ta.remove();
   }
-  showToast('コピーしました');
+  showToast(t().copied);
 });
 let toastTimer=null;
 function showToast(message){
@@ -1043,11 +1132,9 @@ function updateOverflowLabels(){
   const mode=sheetMode(sheets[activeSheet]);
   const isGlobal=sheets[activeSheet].name==='Global';
   document.querySelectorAll('.mode-btn').forEach(btn=>{
-    btn.textContent=(btn.dataset.mode===mode?'✓ ':'　 ')+MODE_LABELS[btn.dataset.mode];
+    btn.textContent=(btn.dataset.mode===mode?'✓ ':'　 ')+modeLabel(btn.dataset.mode);
     btn.disabled=isGlobal;
   });
-  document.getElementById('btn-theme-toggle').textContent=
-    isDarkEffective()?'ライトモード':'ダークモード';
 }
 document.getElementById('btn-more').addEventListener('click',e=>{
   e.stopPropagation();
@@ -1061,23 +1148,69 @@ document.querySelectorAll('.mode-btn').forEach(btn=>{
     if(sheet.name==='Global')return;
     sheet.mode=btn.dataset.mode;
     evaluateAll();saveState();
-    showToast(MODE_LABELS[sheet.mode]);
+    showToast(modeLabel(sheet.mode));
   });
 });
-document.getElementById('btn-theme-toggle').addEventListener('click',()=>{
-  closeOverflowMenu();
-  const dark=!isDarkEffective();
-  document.documentElement.dataset.theme=dark?'dark':'light';
-  try{localStorage.setItem('calcmemo_theme',dark?'dark':'light');}catch(_){}
-  syncThemeColor();
-});
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',syncThemeColor);
-syncThemeColor();
+function applyLanguage(){
+  document.documentElement.lang=lang;
+  document.getElementById('btn-settings').textContent=t().settings;
+  document.getElementById('settings-title').textContent=t().settings;
+  document.getElementById('settings-close').setAttribute('aria-label',t().closeLabel);
+  document.getElementById('label-appearance').textContent=t().appearance;
+  document.getElementById('label-language').textContent=t().language;
+  document.getElementById('label-data').textContent=t().data;
+  document.getElementById('btn-backup').textContent=t().backupSave;
+  document.getElementById('btn-restore').textContent=t().backupRestore;
+  document.getElementById('btn-add-sheet').textContent=t().newMemo;
+  document.getElementById('sheet-menu-rename').textContent=t().rename;
+  document.getElementById('sheet-menu-delete').textContent=t().delete;
+  document.getElementById('btn-menu').setAttribute('aria-label',t().menuLabel);
+  document.getElementById('btn-copy').setAttribute('aria-label',t().copyLabel);
+  document.getElementById('btn-more').setAttribute('aria-label',t().moreLabel);
+  titleInput.placeholder=t().titlePlaceholder;
+  document.querySelectorAll('#theme-segmented button').forEach(btn=>{
+    btn.textContent={system:t().themeSystem,light:t().themeLight,dark:t().themeDark}[btn.dataset.themeChoice];
+    btn.classList.toggle('active',btn.dataset.themeChoice===themeChoice);
+  });
+  document.querySelectorAll('#lang-segmented button').forEach(btn=>{
+    btn.classList.toggle('active',btn.dataset.langChoice===lang);
+  });
+  renderTabs();renderAll();
+}
+function openSettings(){
+  closeDrawer();
+  applyLanguage();
+  document.getElementById('settings-backdrop').classList.add('show');
+  document.getElementById('settings-panel').classList.add('show');
+}
+function closeSettings(){
+  document.getElementById('settings-backdrop').classList.remove('show');
+  document.getElementById('settings-panel').classList.remove('show');
+}
+document.getElementById('btn-settings').addEventListener('click',openSettings);
+document.getElementById('settings-close').addEventListener('click',closeSettings);
+document.getElementById('settings-backdrop').addEventListener('click',closeSettings);
+document.querySelectorAll('#theme-segmented button').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    themeChoice=btn.dataset.themeChoice;
+    try{localStorage.setItem('calcmemo_theme',themeChoice);}catch(_){}
+    applyThemeChoice();applyLanguage();
+  });
+});
+document.querySelectorAll('#lang-segmented button').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    lang=btn.dataset.langChoice;
+    try{localStorage.setItem('calcmemo_lang',lang);}catch(_){}
+    applyLanguage();
+  });
+});
+applyThemeChoice();
 document.addEventListener('click',e=>{
   if(!e.target.closest('#overflow-menu'))closeOverflowMenu();
 });
 document.getElementById('btn-backup').addEventListener('click',()=>{
-  closeOverflowMenu();
+  closeSettings();
   sheets[activeSheet].rows=rows;
   const data={
     app:'CalcMemo',version:1,exportedAt:new Date().toISOString(),activeSheet,
@@ -1092,10 +1225,10 @@ document.getElementById('btn-backup').addEventListener('click',()=>{
   a.href=url;a.download='calcmemo-backup-'+stamp+'.json';
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
-  showToast('バックアップを保存しました');
+  showToast(t().backupSaved);
 });
 document.getElementById('btn-restore').addEventListener('click',()=>{
-  closeOverflowMenu();
+  closeSettings();
   document.getElementById('restore-file').click();
 });
 document.getElementById('restore-file').addEventListener('change',async e=>{
@@ -1104,14 +1237,14 @@ document.getElementById('restore-file').addEventListener('change',async e=>{
   if(!file)return;
   let data;
   try{data=JSON.parse(await file.text());}catch(_){
-    alert('バックアップファイルを読み込めませんでした');return;
+    alert(t().restoreUnreadable);return;
   }
   if(!data||!Array.isArray(data.sheets)||data.sheets.length===0){
-    alert('バックアップファイルの形式が正しくありません');return;
+    alert(t().restoreInvalid);return;
   }
-  if(!confirm('現在のメモをすべて、バックアップの内容で置き換えますか？'))return;
+  if(!confirm(t().restoreConfirm))return;
   sheets=data.sheets.map((sheet,i)=>({
-    name:sheet.name||('メモ'+(i+1)),
+    name:sheet.name||t().memoName(i+1),
     mode:['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low'),
     rows:restoreSheet(sheet.rows)
   }));
@@ -1120,7 +1253,7 @@ document.getElementById('restore-file').addEventListener('change',async e=>{
   sheets[activeSheet].rows=rows;
   ensureGlobalSheet();
   renderTabs();renderAll();saveState();
-  showToast('復元しました');
+  showToast(t().restored);
 });
 titleInput.addEventListener('input',()=>{
   const name=titleInput.value.trim();
@@ -1151,7 +1284,7 @@ function init(){
   try{
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY));
     if(saved&&Array.isArray(saved.sheets)&&saved.sheets.length>0){
-      sheets=saved.sheets.map((sheet,i)=>({name:sheet.name||('メモ'+(i+1)),mode:['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low'),rows:restoreSheet(sheet.rows)}));
+      sheets=saved.sheets.map((sheet,i)=>({name:sheet.name||t().memoName(i+1),mode:['off','low','high'].includes(sheet.mode)?sheet.mode:(sheet.calcOff?'off':'low'),rows:restoreSheet(sheet.rows)}));
       activeSheet=Math.min(Math.max(saved.activeSheet||0,0),sheets.length-1);
       rows=sheets[activeSheet].rows.length>0?sheets[activeSheet].rows:[{id:uid(),text:'',calcDisabled:false,autofill:null}];
       sheets[activeSheet].rows=rows;
@@ -1181,6 +1314,7 @@ function init(){
   renderTabs();renderAll();saveState();
 }
 init();
+applyLanguage();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => {});
